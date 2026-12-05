@@ -1,49 +1,45 @@
 # Android Smartwatch Launcher
 
-Realistic web-based Android Smartwatch simulator featuring **Samsung**, **boAt**, and **Fire-Boltt** styles.
+Samsung / boAt / Fire-Boltt style smartwatch simulator with SIM setup, apps, **Siri** and **Gemini**.
 
 ## Features
 
-- Brand launcher (Samsung / boAt / Fire-Boltt)
-- Live watch face with real-time clock
-- Health dashboard (HR, Steps, SpO2, Sleep, Calories, Stress)
-- Notifications panel
-- Weather screen
-- Music player controls
-- Settings (Round / Square shape toggle)
-- Full app drawer with 12+ apps
-- Interactive side button & navigation
+- SIM insert: Jio, Airtel, Vi, BSNL, MTNL + eSIM
+- **Siri** — replies as Siri only (backend: Groq free models; never shown in UI)
+- **Gemini** — Google Gemini API
+- Play Store, Chrome, YouTube, WhatsApp, Phone dialer
+- Health, Weather, Music, Notifications, Settings, Round/Square
 
-## Tech Stack
+## Vercel environment variables
 
-- Frontend: Next.js 16 + React 19 + Tailwind CSS 4
-- Backend: Supabase (project already created)
-- Deploy: Vercel ready
+Add these in **Project → Settings → Environment Variables**:
 
-## Supabase
+| Variable | Purpose |
+|----------|--------|
+| `GROQ_API_KEY` | Siri backend (https://console.groq.com/keys) |
+| `GROQ_MODEL` | Optional, default `llama-3.3-70b-versatile` |
+| `GEMINI_API_KEY` | Gemini (https://aistudio.google.com/apikey) |
+| `GEMINI_MODEL` | Optional, default `gemini-2.0-flash` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
 
-Project: `smartwatch-launcher`  
-URL: `https://zcvzzwnwwzetuofkrcht.supabase.co`  
-Region: `ap-south-1`
+Siri responses never mention Groq/OpenAI — only Siri persona. Gemini responses only as Gemini.
 
-## Getting Started
+## Local run
 
 ```bash
+git clone https://github.com/kumarsumit68439-code/android-smartwatch-launcher.git
+cd android-smartwatch-launcher
 npm install
 cp .env.example .env.local
+# paste GROQ_API_KEY and GEMINI_API_KEY
 npm run dev
 ```
 
-Open http://localhost:3000
+## Deploy
 
-## Deploy on Vercel
-
-1. Import this repository on [vercel.com/new](https://vercel.com/new)
-2. Add environment variables:
-   - `NEXT_PUBLIC_SUPABASE_URL` = `https://zcvzzwnwwzetuofkrcht.supabase.co`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = (from Supabase dashboard)
+1. Import repo on [vercel.com/new](https://vercel.com/new)
+2. Add env vars above
 3. Deploy
-
-## GitHub
 
 https://github.com/kumarsumit68439-code/android-smartwatch-launcher
