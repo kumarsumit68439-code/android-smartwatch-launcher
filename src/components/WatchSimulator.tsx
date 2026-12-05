@@ -17,6 +17,7 @@ import WhatsAppScreen from "./WhatsAppScreen";
 import DialerScreen from "./DialerScreen";
 import SiriScreen from "./SiriScreen";
 import GeminiScreen from "./GeminiScreen";
+import MapsScreen from "./MapsScreen";
 
 interface Props { brandId: Brand; onClose: () => void; }
 
@@ -53,6 +54,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case "dialer": return <DialerScreen brand={brand} onBack={goHome} simCarrier={sim?.carrier} />;
       case "siri": return <SiriScreen brand={brand} onBack={goHome} />;
       case "gemini": return <GeminiScreen brand={brand} onBack={goHome} />;
+      case "maps": return <MapsScreen brand={brand} onBack={goHome} />;
       case "sim": return <SimSetup brand={brand} onComplete={handleSimComplete} />;
       default: return <WatchFace brand={brand} shape={shape} onOpenApps={() => setScreen("apps")} onOpenNotifications={() => setScreen("notifications")} onOpenQuick={() => setScreen("apps")} />;
     }
@@ -86,12 +88,10 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
 
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 24 }}>
         <div style={{ width: 56, height: 36, borderRadius: "8px 8px 0 0", background: brand.strap }} />
-
         <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
           <div style={{ position: "absolute", left: -48, top: "50%", transform: "translateY(-50%) rotate(-8deg)", width: 40, height: 28, borderRadius: 3, background: "linear-gradient(135deg,#f59e0b,#b45309)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 6px rgba(0,0,0,0.4)", pointerEvents: "none" }}>
             <span style={{ fontSize: 7, fontWeight: 700, color: "#fff", lineHeight: 1.1, textAlign: "center" }}>4G<br/>LTE</span>
           </div>
-
           <div style={{ padding: 8, borderRadius: radius, background: "linear-gradient(145deg,#e8e8e8 0%,#9a9a9a 50%,#555 100%)", boxShadow: "0 12px 32px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.5)", position: "relative" }}>
             <div style={{ padding: 2, background: "#000", borderRadius: radius }}>
               <div style={{ width: dispW, height: dispH, borderRadius: isRound ? "50%" : 24, overflow: "hidden", background: "#000", position: "relative" }}>
@@ -101,7 +101,6 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
             <button type="button" onClick={() => setScreen("apps")} style={{ position: "absolute", right: -6, top: "30%", width: 14, height: 32, borderRadius: 999, border: "none", cursor: "pointer", background: "linear-gradient(90deg,#bbb,#f0f0f0 50%,#888)", boxShadow: "2px 0 4px rgba(0,0,0,0.4)" }} aria-label="Crown" />
           </div>
         </div>
-
         <div style={{ width: 56, height: 44, borderRadius: "0 0 8px 8px", background: brand.strap }} />
       </div>
 
