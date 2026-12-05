@@ -7,46 +7,74 @@ import WatchSimulator from "@/components/WatchSimulator";
 export default function Home() {
   const [activeBrand, setActiveBrand] = useState<Brand | null>(null);
 
+  // When watch is open — only render simulator (no page behind)
+  if (activeBrand) {
+    return (
+      <WatchSimulator
+        brandId={activeBrand}
+        onClose={() => setActiveBrand(null)}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-black text-white">
-      <main className="max-w-lg mx-auto px-4 py-10">
-        <header className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-white/50 mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+    <div style={{ minHeight: "100vh", background: "#000", color: "#fff", fontFamily: "system-ui,sans-serif" }}>
+      <main style={{ maxWidth: 480, margin: "0 auto", padding: "40px 16px" }}>
+        <header style={{ textAlign: "center", marginBottom: 32 }}>
+          <div style={{
+            display: "inline-flex", alignItems: "center", gap: 8,
+            padding: "4px 12px", borderRadius: 999, background: "rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.1)", fontSize: 11, color: "rgba(255,255,255,0.5)",
+            marginBottom: 16,
+          }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#34d399" }} />
             Live Simulator
           </div>
-          <h1 className="text-3xl font-bold tracking-tight mb-2">
+          <h1 style={{ fontSize: 28, fontWeight: 700, margin: "0 0 8px", lineHeight: 1.2 }}>
             Android Smartwatch
-            <span className="block bg-gradient-to-r from-cyan-400 via-white to-orange-400 bg-clip-text text-transparent">
-              Launcher
-            </span>
+            <span style={{ display: "block", color: "#67e8f9" }}>Launcher</span>
           </h1>
-          <p className="text-white/45 text-sm">
-            Samsung · boAt · Fire-Boltt — click to launch with SIM setup
+          <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, margin: 0 }}>
+            Samsung · boAt · Fire-Boltt — click to launch
           </p>
         </header>
 
-        <div className="flex flex-col gap-4 mb-12">
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 40 }}>
           {(Object.keys(BRANDS) as Brand[]).map((id) => {
             const brand = BRANDS[id];
             return (
               <button
                 key={id}
                 onClick={() => setActiveBrand(id)}
-                className="w-full rounded-2xl p-4 text-left border border-white/10 active:scale-[0.98] transition"
-                style={{ background: `linear-gradient(135deg, ${brand.color}22 0%, #111 70%)` }}
+                style={{
+                  width: "100%", borderRadius: 16, padding: 16, textAlign: "left",
+                  border: "1px solid rgba(255,255,255,0.1)", cursor: "pointer",
+                  background: `linear-gradient(135deg, ${brand.color}33 0%, #111 70%)`,
+                  color: "#fff",
+                }}
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-[72px] rounded-[18px] p-[3px] shrink-0" style={{ background: `linear-gradient(145deg, ${brand.bezel}, #666)` }}>
-                    <div className="w-full h-full rounded-[15px] bg-black flex flex-col items-center justify-center">
-                      <div className="text-sm font-light tracking-tight">14:32</div>
-                      <div className="text-[8px] text-white/40">SAT 5</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <div style={{
+                    width: 64, height: 72, borderRadius: 18, padding: 3, flexShrink: 0,
+                    background: `linear-gradient(145deg, ${brand.bezel}, #666)`,
+                  }}>
+                    <div style={{
+                      width: "100%", height: "100%", borderRadius: 15, background: "#000",
+                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                    }}>
+                      <div style={{ fontSize: 14, fontWeight: 300 }}>14:32</div>
+                      <div style={{ fontSize: 8, color: "rgba(255,255,255,0.4)" }}>SAT 6</div>
                     </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-lg font-semibold">{brand.name}</div>
-                    <div className="text-xs text-white/45 truncate">{brand.description}</div>
-                    <div className="inline-block mt-2 text-[11px] font-semibold px-3 py-1 rounded-full text-black" style={{ background: brand.color }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 18, fontWeight: 600 }}>{brand.name}</div>
+                    <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {brand.description}
+                    </div>
+                    <div style={{
+                      display: "inline-block", marginTop: 8, fontSize: 11, fontWeight: 600,
+                      padding: "4px 12px", borderRadius: 999, background: brand.color, color: "#000",
+                    }}>
                       Launch Watch →
                     </div>
                   </div>
@@ -56,17 +84,10 @@ export default function Home() {
           })}
         </div>
 
-        <footer className="text-center text-white/25 text-xs pb-8">
-          <p>Next.js · Supabase · Vercel</p>
-          <a href="https://github.com/kumarsumit68439-code/android-smartwatch-launcher" className="underline text-white/40" target="_blank" rel="noreferrer">
-            android-smartwatch-launcher
-          </a>
+        <footer style={{ textAlign: "center", color: "rgba(255,255,255,0.25)", fontSize: 12 }}>
+          <p style={{ margin: 0 }}>Next.js · Supabase · Vercel</p>
         </footer>
       </main>
-
-      {activeBrand && (
-        <WatchSimulator brandId={activeBrand} onClose={() => setActiveBrand(null)} />
-      )}
     </div>
   );
 }
