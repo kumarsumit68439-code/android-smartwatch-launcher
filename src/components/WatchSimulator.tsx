@@ -8,7 +8,7 @@ import HealthScreen from "./HealthScreen";
 import NotificationsScreen from "./NotificationsScreen";
 import WeatherScreen from "./WeatherScreen";
 import MusicScreen from "./MusicScreen";
-import SettingsScreen from "./SettingsScreen";
+import SettingsScreen, { HardwareSpecs } from "./SettingsScreen";
 import SimSetup from "./SimSetup";
 import PlayStoreScreen from "./PlayStoreScreen";
 import ChromeScreen from "./ChromeScreen";
@@ -27,6 +27,11 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
   const [screen, setScreen] = useState<Screen>("sim");
   const [sim, setSim] = useState<SimInfo | null>(null);
   const [simDone, setSimDone] = useState(false);
+  const [hardware, setHardware] = useState<HardwareSpecs>({
+    ramGb: 4,
+    storage: "64 GB",
+    network: "LTE",
+  });
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -46,7 +51,16 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case "notifications": return <NotificationsScreen brand={brand} onBack={goHome} />;
       case "weather": return <WeatherScreen brand={brand} onBack={goHome} />;
       case "music": return <MusicScreen brand={brand} onBack={goHome} />;
-      case "settings": return <SettingsScreen brand={brand} shape={shape} onShapeChange={setShape} onBack={goHome} />;
+      case "settings": return (
+        <SettingsScreen
+          brand={brand}
+          shape={shape}
+          onShapeChange={setShape}
+          onBack={goHome}
+          hardware={hardware}
+          onHardwareChange={setHardware}
+        />
+      );
       case "playstore": return <PlayStoreScreen brand={brand} onBack={goHome} />;
       case "chrome": return <ChromeScreen brand={brand} onBack={goHome} />;
       case "youtube": return <YouTubeScreen brand={brand} onBack={goHome} />;
@@ -82,11 +96,12 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.85)" }}>{brand.fullName}</div>
           {sim && <div style={{ fontSize: 10, color: "#34d399" }}>📶 {sim.carrier} · {sim.type}</div>}
+          <div style={{ fontSize: 9, color: "rgba(255,255,255,0.4)" }}>{hardware.ramGb}GB · {hardware.storage} · {hardware.network}</div>
         </div>
         <button type="button" onClick={onClose} style={{ width: 36, height: 36, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", color: "#fff", fontSize: 18, cursor: "pointer", flexShrink: 0 }}>×</button>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 24 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 28 }}>
         <div style={{ width: 56, height: 36, borderRadius: "8px 8px 0 0", background: brand.strap }} />
         <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
           <div style={{ position: "absolute", left: -48, top: "50%", transform: "translateY(-50%) rotate(-8deg)", width: 40, height: 28, borderRadius: 3, background: "linear-gradient(135deg,#f59e0b,#b45309)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 6px rgba(0,0,0,0.4)", pointerEvents: "none" }}>
