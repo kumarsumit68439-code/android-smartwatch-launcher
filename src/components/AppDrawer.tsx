@@ -15,29 +15,49 @@ const LAUNCHABLE = new Set([
 
 export default function AppDrawer({ brand, onSelect, onBack }: Props) {
   return (
-    <div className="w-full h-full flex flex-col p-3 overflow-hidden">
-      <div className="flex items-center justify-between mb-3 px-1">
-        <button onClick={onBack} className="text-white/70 text-sm active:opacity-60">← Back</button>
-        <span className="text-xs text-white/50 uppercase tracking-wider">Apps</span>
-        <div className="w-10" />
+    <div className="w-full h-full flex flex-col bg-black overflow-hidden relative">
+      <div className="flex-1 overflow-y-auto px-2.5 pt-3 pb-2">
+        <div className="grid grid-cols-3 gap-x-2 gap-y-3 content-start">
+          {APPS.map((app) => (
+            <button
+              key={app.id}
+              onClick={() => {
+                if (LAUNCHABLE.has(app.id)) onSelect(app.id as Screen);
+                else if (app.id === "instagram" || app.id === "facebook")
+                  onSelect("whatsapp");
+                else if (
+                  ["zomato","uber","blinkit","myntra","flipkart","ola","paytm","netflix","spotify","maps","google"].includes(app.id)
+                )
+                  onSelect("playstore");
+                else onSelect("face");
+              }}
+              className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
+            >
+              <div
+                className="w-[52px] h-[52px] rounded-full flex items-center justify-center text-[22px] font-bold shadow-lg border border-white/10"
+                style={{
+                  background:
+                    app.id === "uber" || app.id === "ola"
+                      ? "#111"
+                      : app.id === "blinkit"
+                        ? "linear-gradient(145deg, #f8e71c, #e6c200)"
+                        : `linear-gradient(145deg, ${app.color}, ${app.color}cc)`,
+                  color: app.id === "blinkit" ? "#111" : "#fff",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.35)",
+                }}
+              >
+                {app.icon}
+              </div>
+              <span className="text-[9px] text-white/85 font-medium truncate max-w-[56px] leading-tight">
+                {app.label || app.name}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto grid grid-cols-3 gap-3 content-start pb-4">
-        {APPS.map((app) => (
-          <button
-            key={app.id}
-            onClick={() => {
-              if (LAUNCHABLE.has(app.id)) onSelect(app.id as Screen);
-              else onSelect("face");
-            }}
-            className="flex flex-col items-center gap-1.5 active:scale-90 transition-transform"
-          >
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style={{ background: `linear-gradient(145deg, ${app.color}cc, ${app.color}66)` }}>
-              {app.icon}
-            </div>
-            <span className="text-[10px] text-white/80 font-medium">{app.name}</span>
-          </button>
-        ))}
-      </div>
+      <button onClick={onBack} className="w-full flex justify-center pb-2 pt-1">
+        <div className="w-8 h-1 rounded-full bg-white/35" />
+      </button>
     </div>
   );
 }
