@@ -22,9 +22,10 @@ export default function AppDrawer({ onSelect, onBack }: Props) {
             <button
               key={app.id}
               onClick={() => {
-                if (LAUNCHABLE.has(app.id)) onSelect(app.id as Screen);
+                if (app.id === "spotify") onSelect("music");
+                else if (LAUNCHABLE.has(app.id)) onSelect(app.id as Screen);
                 else if (app.id === "instagram" || app.id === "facebook") onSelect("whatsapp");
-                else if (["zomato","uber","blinkit","myntra","flipkart","ola","paytm","netflix","spotify","maps","google"].includes(app.id)) onSelect("playstore");
+                else if (["zomato","uber","blinkit","myntra","flipkart","ola","paytm","netflix","maps","google"].includes(app.id)) onSelect("playstore");
                 else onSelect("face");
               }}
               className="flex flex-col items-center gap-0.5 active:scale-90 transition-transform"
