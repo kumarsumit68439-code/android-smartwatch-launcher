@@ -15,6 +15,8 @@ import ChromeScreen from "./ChromeScreen";
 import YouTubeScreen from "./YouTubeScreen";
 import WhatsAppScreen from "./WhatsAppScreen";
 import DialerScreen from "./DialerScreen";
+import SiriScreen from "./SiriScreen";
+import GeminiScreen from "./GeminiScreen";
 
 interface Props { brandId: Brand; onClose: () => void; }
 
@@ -47,6 +49,8 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case "youtube": return <YouTubeScreen brand={brand} onBack={goHome} />;
       case "whatsapp": return <WhatsAppScreen brand={brand} onBack={goHome} />;
       case "dialer": return <DialerScreen brand={brand} onBack={goHome} simCarrier={sim?.carrier} />;
+      case "siri": return <SiriScreen brand={brand} onBack={goHome} />;
+      case "gemini": return <GeminiScreen brand={brand} onBack={goHome} />;
       case "sim": return <SimSetup brand={brand} onComplete={handleSimComplete} />;
       default:
         return <WatchFace brand={brand} shape={shape} onOpenApps={() => setScreen("apps")} onOpenNotifications={() => setScreen("notifications")} onOpenQuick={() => setScreen("apps")} />;
@@ -70,9 +74,9 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
         </div>
         <div className="w-16 h-10 rounded-b-lg" style={{ background: `linear-gradient(0deg, ${brand.bezel}, #111)` }} />
         <div className="mt-6 flex flex-wrap justify-center gap-2 max-w-sm">
-          {["face", "apps", "playstore", "dialer", "whatsapp", "youtube"].map((id) => (
+          {["face", "apps", "siri", "gemini", "playstore", "dialer"].map((id) => (
             <button key={id} onClick={() => setScreen(id as Screen)} className={`px-2.5 py-1.5 rounded-full text-[10px] transition ${screen === id ? "text-black font-medium" : "bg-white/10 text-white/70"}`} style={screen === id ? { background: brand.color } : undefined}>
-              {id === "face" ? "Face" : id === "apps" ? "Apps" : id === "playstore" ? "Play" : id === "dialer" ? "Phone" : id === "whatsapp" ? "WA" : "YT"}
+              {id === "face" ? "Face" : id === "apps" ? "Apps" : id === "siri" ? "Siri" : id === "gemini" ? "Gemini" : id === "playstore" ? "Play" : "Phone"}
             </button>
           ))}
           <button onClick={() => setShape(shape === "round" ? "square" : "round")} className="px-2.5 py-1.5 rounded-full text-[10px] bg-white/10 text-white/70">{shape === "round" ? "◯" : "▢"}</button>
