@@ -2,7 +2,8 @@ export type Brand = "samsung" | "boat" | "fireboltt";
 export type WatchShape = "round" | "square";
 export type Screen =
   | "face" | "apps" | "notifications" | "health" | "weather" | "music"
-  | "settings" | "quick" | "playstore" | "chrome" | "youtube" | "whatsapp" | "dialer" | "sim";
+  | "settings" | "quick" | "playstore" | "chrome" | "youtube" | "whatsapp"
+  | "dialer" | "sim" | "siri" | "gemini";
 
 export interface BrandConfig {
   id: Brand; name: string; fullName: string; color: string; accent: string; bezel: string; description: string;
@@ -19,6 +20,8 @@ export const BRANDS: Record<Brand, BrandConfig> = {
 };
 
 export const APPS = [
+  { id: "siri", name: "Siri", icon: "🎙️", color: "#a8b5c4" },
+  { id: "gemini", name: "Gemini", icon: "✨", color: "#4285f4" },
   { id: "playstore", name: "Play Store", icon: "▶️", color: "#00c853" },
   { id: "chrome", name: "Chrome", icon: "🌐", color: "#4285f4" },
   { id: "youtube", name: "YouTube", icon: "▶️", color: "#ff0000" },
@@ -29,8 +32,6 @@ export const APPS = [
   { id: "music", name: "Music", icon: "🎵", color: "#a18cd1" },
   { id: "notifications", name: "Alerts", icon: "🔔", color: "#f6d365" },
   { id: "settings", name: "Settings", icon: "⚙️", color: "#89f7fe" },
-  { id: "messages", name: "Messages", icon: "💬", color: "#fa709a" },
-  { id: "timer", name: "Timer", icon: "⏱️", color: "#fee140" },
 ];
 
 export const SIM_OPTIONS: Omit<SimInfo, "id" | "number">[] = [
