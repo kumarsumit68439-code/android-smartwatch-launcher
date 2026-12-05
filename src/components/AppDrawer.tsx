@@ -9,25 +9,15 @@ interface Props {
 }
 
 const LAUNCHABLE = new Set([
-  "health",
-  "weather",
-  "music",
-  "notifications",
-  "settings",
-  "playstore",
-  "chrome",
-  "youtube",
-  "whatsapp",
-  "dialer",
+  "health", "weather", "music", "notifications", "settings",
+  "playstore", "chrome", "youtube", "whatsapp", "dialer", "siri", "gemini",
 ]);
 
 export default function AppDrawer({ brand, onSelect, onBack }: Props) {
   return (
     <div className="w-full h-full flex flex-col p-3 overflow-hidden">
       <div className="flex items-center justify-between mb-3 px-1">
-        <button onClick={onBack} className="text-white/70 text-sm active:opacity-60">
-          ← Back
-        </button>
+        <button onClick={onBack} className="text-white/70 text-sm active:opacity-60">← Back</button>
         <span className="text-xs text-white/50 uppercase tracking-wider">Apps</span>
         <div className="w-10" />
       </div>
@@ -41,10 +31,7 @@ export default function AppDrawer({ brand, onSelect, onBack }: Props) {
             }}
             className="flex flex-col items-center gap-1.5 active:scale-90 transition-transform"
           >
-            <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-lg"
-              style={{ background: `linear-gradient(145deg, ${app.color}cc, ${app.color}66)` }}
-            >
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style={{ background: `linear-gradient(145deg, ${app.color}cc, ${app.color}66)` }}>
               {app.icon}
             </div>
             <span className="text-[10px] text-white/80 font-medium">{app.name}</span>
