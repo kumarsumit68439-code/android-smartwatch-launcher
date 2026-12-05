@@ -3,68 +3,50 @@
 import { useState } from "react";
 import { BrandConfig } from "@/lib/types";
 
-interface Props {
-  brand: BrandConfig;
-  onBack: () => void;
-}
+interface Props { brand: BrandConfig; onBack: () => void; }
 
-const SHORTCUTS = [
-  { name: "Google", url: "google.com", icon: "🔍" },
-  { name: "YouTube", url: "youtube.com", icon: "▶️" },
-  { name: "Gmail", url: "gmail.com", icon: "📧" },
-  { name: "Maps", url: "maps.google.com", icon: "🗺️" },
+const SUGGEST = [
+  { name: "Google", url: "https://www.google.com/search?igu=1&q=smartwatch" },
+  { name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Smartwatch" },
+  { name: "News", url: "https://news.google.com" },
 ];
 
-export default function ChromeScreen({ brand, onBack }: Props) {
-  const [url, setUrl] = useState("");
-  const [page, setPage] = useState<"home" | "browse">("home");
+export default function ChromeScreen({ onBack }: Props) {
+  const [q, setQ] = useState("");
+  const [src, setSrc] = useState<string | null>(null);
 
-  const go = (u: string) => {
-    setUrl(u);
-    setPage("browse");
+  const go = (raw: string) => {
+    let url = raw.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) {
+      if (url.includes(".") && !url.includes(" ")) url = "https://" + url;
+      else url = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(url);
+    }
+    setSrc(url);
   };
 
   return (
-    <div className="w-full h-full flex flex-col p-2 overflow-hidden">
-      <div className="flex items-center gap-2 mb-2">
-        <button onClick={onBack} className="text-white/70 text-sm">←</button>
-        <div className="flex-1 flex items-center gap-1 bg-white/10 rounded-full px-2.5 py-1.5">
-          <span className="text-[10px]">🔒</span>
-          <input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && go(url || "google.com")}
-            placeholder="Search or type URL"
-            className="flex-1 bg-transparent text-[10px] outline-none placeholder:text-white/30 min-w-0"
-          />
-        </div>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#000", color: "#fff", overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 6px", flexShrink: 0 }}>
+        <button type="button" onClick={onBack} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", fontSize: 14, cursor: "pointer" }}>←</button>
+        <form style={{ flex: 1, display: "flex", gap: 4 }} onSubmit={(e) => { e.preventDefault(); go(q); }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or URL" style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.1)", border: "none", borderRadius: 999, padding: "4px 10px", fontSize: 10, color: "#fff", outline: "none" }} />
+          <button type="submit" style={{ background: "#4285f4", border: "none", borderRadius: 999, padding: "4px 8px", fontSize: 10, color: "#fff", cursor: "pointer" }}>Go</button>
+        </form>
       </div>
-      {page === "home" ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
-          <div className="text-3xl mb-2">🌐</div>
-          <div className="text-xs font-medium mb-4">Chrome</div>
-          <div className="grid grid-cols-2 gap-2 w-full px-2">
-            {SHORTCUTS.map((s) => (
-              <button key={s.name} onClick={() => go(s.url)} className="glass rounded-xl p-3 flex flex-col items-center gap-1 active:scale-95 transition">
-                <span className="text-xl">{s.icon}</span>
-                <span className="text-[10px] text-white/70">{s.name}</span>
-              </button>
-            ))}
-          </div>
+      {!src && (
+        <div style={{ padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,0.45)" }}>Quick open</div>
+          {SUGGEST.map((s) => (
+            <button key={s.name} type="button" onClick={() => { setQ(s.name); go(s.url); }} style={{ textAlign: "left", background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 10, padding: "8px 10px", color: "#fff", fontSize: 11, cursor: "pointer" }}>
+              🌐 {s.name}
+            </button>
+          ))}
         </div>
-      ) : (
-        <div className="flex-1 flex flex-col">
-          <div className="glass rounded-xl p-3 flex-1 overflow-y-auto">
-            <div className="text-[10px] text-white/40 mb-2 truncate">https://{url}</div>
-            <div className="text-center py-6">
-              <div className="text-2xl mb-2">📄</div>
-              <div className="text-xs font-medium">{url}</div>
-              <div className="text-[10px] text-white/40 mt-1">Page loaded on watch browser</div>
-              <button onClick={() => setPage("home")} className="mt-4 text-[10px] px-3 py-1.5 rounded-full" style={{ background: brand.color, color: "#000" }}>
-                Back to Home
-              </button>
-            </div>
-          </div>
+      )}
+      {src && (
+        <div style={{ flex: 1, minHeight: 0, position: "relative", background: "#111" }}>
+          <iframe title="chrome" src={src} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
         </div>
       )}
     </div>
