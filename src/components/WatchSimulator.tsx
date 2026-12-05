@@ -28,17 +28,13 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
   const [simDone, setSimDone] = useState(false);
 
   useEffect(() => {
-    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    return () => { document.body.style.overflow = ""; };
   }, []);
 
   const goHome = () => setScreen("apps");
-
   const handleSimComplete = (s: SimInfo | null) => {
-    setSim(s);
-    setSimDone(true);
-    setScreen("apps");
+    setSim(s); setSimDone(true); setScreen("apps");
   };
 
   const renderScreen = () => {
@@ -58,59 +54,67 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case "siri": return <SiriScreen brand={brand} onBack={goHome} />;
       case "gemini": return <GeminiScreen brand={brand} onBack={goHome} />;
       case "sim": return <SimSetup brand={brand} onComplete={handleSimComplete} />;
-      default:
-        return <WatchFace brand={brand} shape={shape} onOpenApps={() => setScreen("apps")} onOpenNotifications={() => setScreen("notifications")} onOpenQuick={() => setScreen("apps")} />;
+      default: return <WatchFace brand={brand} shape={shape} onOpenApps={() => setScreen("apps")} onOpenNotifications={() => setScreen("notifications")} onOpenQuick={() => setScreen("apps")} />;
     }
   };
 
   const isRound = shape === "round";
-  const dispW = isRound ? 240 : 228;
-  const dispH = isRound ? 240 : 260;
-  const innerR = isRound ? 9999 : 36;
-  const outerR = isRound ? 9999 : 42;
+  const dispW = 220;
+  const dispH = isRound ? 220 : 250;
+  const radius = isRound ? "50%" : "28px";
+
+  const navBtn = (id: string, label: string) => (
+    <button key={id} type="button" onClick={() => setScreen(id as Screen)} style={{
+      padding: "6px 10px", borderRadius: 999, fontSize: 10, fontWeight: 600, border: "none", cursor: "pointer",
+      background: screen === id ? brand.color : "rgba(255,255,255,0.12)", color: screen === id ? "#000" : "#ddd",
+    }}>{label}</button>
+  );
 
   return (
-    <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-black" style={{ isolation: "isolate" }}>
-      <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-[11px] font-semibold text-white/80 truncate">{brand.fullName}</div>
-          {sim && <div className="text-[10px] text-emerald-400 truncate">📶 {sim.carrier} · {sim.type}</div>}
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 9999, background: "#000", color: "#fff",
+      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+      fontFamily: "system-ui,sans-serif", overflow: "hidden",
+    }}>
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", zIndex: 2 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.85)" }}>{brand.fullName}</div>
+          {sim && <div style={{ fontSize: 10, color: "#34d399" }}>📶 {sim.carrier} · {sim.type}</div>}
         </div>
-        <button onClick={onClose} className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white text-lg shrink-0" aria-label="Close">×</button>
+        <button type="button" onClick={onClose} style={{ width: 36, height: 36, borderRadius: "50%", background: "rgba(255,255,255,0.12)", border: "none", color: "#fff", fontSize: 18, cursor: "pointer", flexShrink: 0 }}>×</button>
       </div>
 
-      <div className="relative flex flex-col items-center mt-8">
-        <div className="w-14 h-10 rounded-t-md" style={{ background: brand.strap }} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 24 }}>
+        <div style={{ width: 56, height: 36, borderRadius: "8px 8px 0 0", background: brand.strap }} />
 
-        <div className="relative flex items-center justify-center">
-          <div className="absolute left-0 z-0 pointer-events-none" style={{ transform: "translateX(-100%) translateX(-6px) rotate(-6deg)" }}>
-            <div className="w-10 h-7 rounded-[3px] bg-gradient-to-br from-amber-500 to-amber-700 border border-amber-800/60 flex items-center justify-center shadow-md">
-              <span className="text-[6px] font-bold text-white leading-none text-center">4G<br/>LTE</span>
-            </div>
+        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+          <div style={{ position: "absolute", left: -48, top: "50%", transform: "translateY(-50%) rotate(-8deg)", width: 40, height: 28, borderRadius: 3, background: "linear-gradient(135deg,#f59e0b,#b45309)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 6px rgba(0,0,0,0.4)", pointerEvents: "none" }}>
+            <span style={{ fontSize: 7, fontWeight: 700, color: "#fff", lineHeight: 1.1, textAlign: "center" }}>4G<br/>LTE</span>
           </div>
 
-          <div className="relative z-10 p-2" style={{
-            borderRadius: outerR,
-            background: "linear-gradient(145deg, #e8e8e8 0%, #9a9a9a 45%, #5c5c5c 100%)",
-            boxShadow: "0 12px 28px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.55)",
-          }}>
-            <div className="p-[2px] bg-black" style={{ borderRadius: innerR }}>
-              <div className="relative bg-black overflow-hidden" style={{ width: dispW, height: dispH, borderRadius: Math.max(innerR - 4, 0), contain: "strict" }}>
-                <div className="absolute inset-0 overflow-hidden text-white">{renderScreen()}</div>
+          <div style={{ padding: 8, borderRadius: radius, background: "linear-gradient(145deg,#e8e8e8 0%,#9a9a9a 50%,#555 100%)", boxShadow: "0 12px 32px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.5)", position: "relative" }}>
+            <div style={{ padding: 2, background: "#000", borderRadius: radius }}>
+              <div style={{ width: dispW, height: dispH, borderRadius: isRound ? "50%" : 24, overflow: "hidden", background: "#000", position: "relative" }}>
+                <div style={{ position: "absolute", inset: 0, overflow: "hidden", color: "#fff" }}>{renderScreen()}</div>
               </div>
             </div>
-            <button type="button" onClick={() => setScreen("apps")} className="absolute right-0 top-[30%] w-3.5 h-8 rounded-full -mr-[7px]" style={{ background: "linear-gradient(90deg,#ccc,#f0f0f0 50%,#999)", boxShadow: "2px 0 4px rgba(0,0,0,0.4)" }} aria-label="Crown" />
+            <button type="button" onClick={() => setScreen("apps")} style={{ position: "absolute", right: -6, top: "30%", width: 14, height: 32, borderRadius: 999, border: "none", cursor: "pointer", background: "linear-gradient(90deg,#bbb,#f0f0f0 50%,#888)", boxShadow: "2px 0 4px rgba(0,0,0,0.4)" }} aria-label="Crown" />
           </div>
         </div>
 
-        <div className="w-14 h-12 rounded-b-md" style={{ background: brand.strap }} />
+        <div style={{ width: 56, height: 44, borderRadius: "0 0 8px 8px", background: brand.strap }} />
       </div>
 
-      <div className="mt-6 flex flex-wrap justify-center gap-1.5 px-3 max-w-sm">
-        {([["apps","Apps"],["face","Face"],["siri","Siri"],["gemini","Gemini"],["playstore","Play"],["dialer","Phone"]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setScreen(id as Screen)} className="px-2.5 py-1.5 rounded-full text-[10px] font-medium" style={screen === id ? { background: brand.color, color: "#000" } : { background: "rgba(255,255,255,0.12)", color: "#ddd" }}>{label}</button>
-        ))}
-        <button onClick={() => setShape(shape === "round" ? "square" : "round")} className="px-2.5 py-1.5 rounded-full text-[10px] bg-white/10 text-white/70">{shape === "round" ? "◯ Round" : "▢ Square"}</button>
+      <div style={{ marginTop: 20, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6, padding: "0 12px", maxWidth: 360 }}>
+        {navBtn("apps", "Apps")}
+        {navBtn("face", "Face")}
+        {navBtn("siri", "Siri")}
+        {navBtn("gemini", "Gemini")}
+        {navBtn("playstore", "Play")}
+        {navBtn("dialer", "Phone")}
+        <button type="button" onClick={() => setShape(shape === "round" ? "square" : "round")} style={{ padding: "6px 10px", borderRadius: 999, fontSize: 10, border: "none", cursor: "pointer", background: "rgba(255,255,255,0.12)", color: "#ddd" }}>
+          {shape === "round" ? "◯ Round" : "▢ Square"}
+        </button>
       </div>
     </div>
   );
