@@ -10,7 +10,7 @@ interface Props {
 
 const LAUNCHABLE = new Set([
   "health", "weather", "music", "notifications", "settings",
-  "playstore", "chrome", "youtube", "whatsapp", "dialer", "siri", "gemini",
+  "playstore", "chrome", "youtube", "whatsapp", "dialer", "siri", "gemini", "maps",
 ]);
 
 export default function AppDrawer({ onSelect, onBack }: Props) {
@@ -18,7 +18,7 @@ export default function AppDrawer({ onSelect, onBack }: Props) {
     if (id === "spotify") onSelect("music");
     else if (LAUNCHABLE.has(id)) onSelect(id as Screen);
     else if (id === "instagram" || id === "facebook") onSelect("whatsapp");
-    else if (["zomato", "uber", "blinkit", "myntra", "flipkart", "ola", "paytm", "netflix", "maps", "google"].includes(id))
+    else if (["zomato", "uber", "blinkit", "myntra", "flipkart", "ola", "paytm", "netflix", "google"].includes(id))
       onSelect("playstore");
     else onSelect("face");
   };
