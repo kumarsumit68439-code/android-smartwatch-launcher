@@ -1,28 +1,39 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { BrandConfig } from "@/lib/types";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 type Msg = { role: "user" | "assistant"; content: string };
 
-export default function GeminiScreen({ brand, onBack }: Props) {
+function speak(text: string) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.05;
+  window.speechSynthesis.speak(u);
+}
+
+export default function GeminiScreen({ onBack }: Props) {
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "Hi, I'm Gemini. What would you like to know?" },
+    { role: "assistant", content: "Hi, I'm Gemini. Tap mic or type." },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const recogRef = useRef<any>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const send = async () => {
-    const text = input.trim();
-    if (!text || loading) return;
+  const sendText = useCallback(async (text: string) => {
+    const t = text.trim();
+    if (!t || loading) return;
     setInput("");
-    const next: Msg[] = [...messages, { role: "user", content: text }];
+    const next: Msg[] = [...messages, { role: "user", content: t }];
     setMessages(next);
     setLoading(true);
     try {
@@ -30,41 +41,71 @@ export default function GeminiScreen({ brand, onBack }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: text,
+          message: t,
           history: next.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
         }),
       });
       const data = await res.json();
-      setMessages((m) => [...m, { role: "assistant", content: data.reply || data.error || "Sorry, something went wrong." }]);
+      const reply = data.reply || data.error || "Sorry, something went wrong.";
+      setMessages((m) => [...m, { role: "assistant", content: reply }]);
+      if (voiceOn) speak(reply);
     } catch {
-      setMessages((m) => [...m, { role: "assistant", content: "I couldn't connect right now. Please try again." }]);
+      const reply = "I couldn't connect right now.";
+      setMessages((m) => [...m, { role: "assistant", content: reply }]);
+      if (voiceOn) speak(reply);
     } finally {
       setLoading(false);
     }
+  }, [messages, loading, voiceOn]);
+
+  const startListen = () => {
+    const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
+    if (!SR) {
+      setMessages((m) => [...m, { role: "assistant", content: "Mic not supported. Please type." }]);
+      return;
+    }
+    const r = new SR();
+    recogRef.current = r;
+    r.lang = "en-IN";
+    r.interimResults = false;
+    r.onstart = () => setListening(true);
+    r.onend = () => setListening(false);
+    r.onerror = () => setListening(false);
+    r.onresult = (ev: any) => {
+      const text = ev.results[0]?.[0]?.transcript;
+      if (text) sendText(text);
+    };
+    try { r.start(); } catch { setListening(false); }
   };
 
   return (
-    <div className="w-full h-full flex flex-col p-2 overflow-hidden">
-      <div className="flex items-center justify-between mb-2 px-1">
-        <button onClick={onBack} className="text-white/70 text-sm">←</button>
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm">✨</span>
-          <span className="text-[11px] font-semibold text-blue-300">Gemini</span>
-        </div>
-        <div className="w-6" />
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: "#000", color: "#fff" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px" }}>
+        <button type="button" onClick={onBack} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>←</button>
+        <span style={{ fontSize: 11, fontWeight: 600, color: "#93c5fd" }}>✨ Gemini</span>
+        <button type="button" onClick={() => setVoiceOn((v) => !v)} style={{ background: "none", border: "none", fontSize: 12, cursor: "pointer" }}>{voiceOn ? "🔊" : "🔇"}</button>
       </div>
-      <div className="flex-1 overflow-y-auto space-y-2 px-1 pb-2">
+      <div style={{ flex: 1, overflowY: "auto", padding: "4px 8px", minHeight: 0 }}>
         {messages.map((m, i) => (
-          <div key={i} className={`max-w-[90%] rounded-2xl px-2.5 py-1.5 text-[11px] leading-snug ${m.role === "user" ? "ml-auto text-white" : "mr-auto glass text-white/90"}`} style={m.role === "user" ? { background: "linear-gradient(135deg, #4285f4, #34a853)" } : undefined}>
-            {m.content}
-          </div>
+          <div key={i} style={{
+            maxWidth: "90%", borderRadius: 12, padding: "6px 8px", marginBottom: 6, fontSize: 11, lineHeight: 1.35,
+            marginLeft: m.role === "user" ? "auto" : 0, marginRight: m.role === "user" ? 0 : "auto",
+            background: m.role === "user" ? "linear-gradient(135deg,#4285f4,#34a853)" : "rgba(255,255,255,0.08)", color: "#fff",
+          }}>{m.content}</div>
         ))}
-        {loading && <div className="mr-auto glass rounded-2xl px-3 py-2 text-[11px] text-blue-300/70 animate-pulse">Gemini is thinking…</div>}
+        {loading && <div style={{ fontSize: 11, color: "rgba(147,197,253,0.7)" }}>Gemini is thinking…</div>}
         <div ref={bottomRef} />
       </div>
-      <div className="flex gap-1.5 items-center pt-1">
-        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Ask Gemini…" className="flex-1 bg-white/10 rounded-full px-3 py-1.5 text-[11px] outline-none placeholder:text-white/30 min-w-0" />
-        <button onClick={send} disabled={loading || !input.trim()} className="w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0 disabled:opacity-40 text-white" style={{ background: "linear-gradient(135deg, #4285f4, #ea4335)" }}>↑</button>
+      <div style={{ display: "flex", gap: 4, padding: "6px 6px 8px", alignItems: "center", flexShrink: 0 }}>
+        <button type="button" onClick={listening ? () => { try { recogRef.current?.stop(); } catch {} setListening(false); } : startListen}
+          style={{ width: 32, height: 32, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: listening ? "#ef4444" : "linear-gradient(135deg,#4285f4,#ea4335)", color: "#fff", fontSize: 14 }}>
+          {listening ? "■" : "🎤"}
+        </button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendText(input)}
+          placeholder={listening ? "Listening…" : "Ask Gemini…"}
+          style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.1)", border: "none", borderRadius: 999, padding: "6px 10px", fontSize: 11, color: "#fff", outline: "none" }} />
+        <button type="button" onClick={() => sendText(input)} disabled={loading || !input.trim()}
+          style={{ width: 32, height: 32, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: "linear-gradient(135deg,#4285f4,#ea4335)", color: "#fff", opacity: loading || !input.trim() ? 0.4 : 1 }}>↑</button>
       </div>
     </div>
   );
