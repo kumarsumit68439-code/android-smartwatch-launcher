@@ -36,7 +36,8 @@ export async function GET(req: NextRequest) {
     const url = new URL("https://api.spotify.com/v1/search");
     url.searchParams.set("q", q);
     url.searchParams.set("type", "track");
-    url.searchParams.set("limit", "12");
+    // Spotify dev-mode apps: search limit max is 10 (since Feb 2026)
+    url.searchParams.set("limit", "10");
     url.searchParams.set("market", "IN");
 
     const res = await fetch(url.toString(), {
