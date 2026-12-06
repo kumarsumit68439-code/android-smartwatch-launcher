@@ -39,7 +39,7 @@ export default function Home() {
           </p>
         </header>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 40 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
           {(Object.keys(BRANDS) as Brand[]).map((id) => {
             const brand = BRANDS[id];
             return (
@@ -83,6 +83,26 @@ export default function Home() {
             );
           })}
         </div>
+
+        <a
+          href="/browser"
+          style={{
+            display: "block", textDecoration: "none", color: "#fff", marginBottom: 40,
+            borderRadius: 16, padding: 16, border: "1px solid rgba(255,255,255,0.1)",
+            background: "linear-gradient(135deg, #4285f433 0%, #111 70%)",
+          }}
+        >
+          <div style={{ fontSize: 18, fontWeight: 600 }}>Own Browser</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>
+            Tabs, DevTools, cookies — own engine
+          </div>
+          <div style={{
+            display: "inline-block", marginTop: 8, fontSize: 11, fontWeight: 600,
+            padding: "4px 12px", borderRadius: 999, background: "#8ab4f8", color: "#000",
+          }}>
+            Open Browser →
+          </div>
+        </a>
 
         <footer style={{ textAlign: "center", color: "rgba(255,255,255,0.25)", fontSize: 12 }}>
           <p style={{ margin: 0 }}>Next.js · Supabase · Vercel</p>
