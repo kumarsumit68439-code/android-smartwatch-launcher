@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { BrandConfig } from "@/lib/types";
+import ScreenHeader from "./ScreenHeader";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 type Msg = { role: "user" | "assistant"; content: string };
@@ -80,33 +81,34 @@ export default function SiriScreen({ onBack }: Props) {
 
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: "#000", color: "#fff" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px" }}>
-        <button type="button" onClick={onBack} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>←</button>
-        <span style={{ fontSize: 11, fontWeight: 600 }}>🎙️ Siri</span>
-        <button type="button" onClick={() => setVoiceOn((v) => !v)} style={{ background: "none", border: "none", fontSize: 12, cursor: "pointer" }}>{voiceOn ? "🔊" : "🔇"}</button>
-      </div>
-      <div style={{ flex: 1, overflowY: "auto", padding: "4px 8px", minHeight: 0 }}>
+      <ScreenHeader
+        title="Siri"
+        icon="🎙️"
+        onBack={onBack}
+        right={<button type="button" onClick={() => setVoiceOn((v) => !v)} aria-label="Toggle voice" style={{ background: "none", border: "none", fontSize: 14, cursor: "pointer", padding: 0 }}>{voiceOn ? "🔊" : "🔇"}</button>}
+      />
+      <div style={{ flex: 1, overflowY: "auto", padding: "4px 14px", minHeight: 0 }}>
         {messages.map((m, i) => (
           <div key={i} style={{
-            maxWidth: "90%", borderRadius: 12, padding: "6px 8px", marginBottom: 6, fontSize: 11, lineHeight: 1.35,
+            maxWidth: "90%", borderRadius: 12, padding: "6px 9px", marginBottom: 6, fontSize: 11, lineHeight: 1.4, wordBreak: "break-word",
             marginLeft: m.role === "user" ? "auto" : 0, marginRight: m.role === "user" ? 0 : "auto",
-            background: m.role === "user" ? "linear-gradient(135deg,#c0c0c8,#e8e8ec)" : "rgba(255,255,255,0.08)",
-            color: m.role === "user" ? "#000" : "rgba(255,255,255,0.9)",
+            background: m.role === "user" ? "linear-gradient(135deg,#c0c0c8,#e8e8ec)" : "rgba(255,255,255,0.1)",
+            color: m.role === "user" ? "#000" : "rgba(255,255,255,0.92)",
           }}>{m.content}</div>
         ))}
-        {loading && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Siri is thinking…</div>}
+        {loading && <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)", marginBottom: 6 }}>Siri is thinking…</div>}
         <div ref={bottomRef} />
       </div>
-      <div style={{ display: "flex", gap: 4, padding: "6px 6px 8px", alignItems: "center", flexShrink: 0 }}>
-        <button type="button" onClick={listening ? () => { try { recogRef.current?.stop(); } catch {} setListening(false); } : startListen}
-          style={{ width: 32, height: 32, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: listening ? "#ef4444" : "linear-gradient(135deg,#a8b5c4,#6b7a8f)", color: "#000", fontSize: 14 }}>
+      <div style={{ display: "flex", gap: 4, padding: "6px 34px 16px", alignItems: "center", flexShrink: 0 }}>
+        <button type="button" onClick={listening ? () => { try { recogRef.current?.stop(); } catch {} setListening(false); } : startListen} aria-label="Mic"
+          style={{ width: 30, height: 30, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: listening ? "#ef4444" : "linear-gradient(135deg,#a8b5c4,#6b7a8f)", color: "#000", fontSize: 13, padding: 0 }}>
           {listening ? "■" : "🎤"}
         </button>
         <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendText(input)}
           placeholder={listening ? "Listening…" : "Ask Siri…"}
-          style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.1)", border: "none", borderRadius: 999, padding: "6px 10px", fontSize: 11, color: "#fff", outline: "none" }} />
-        <button type="button" onClick={() => sendText(input)} disabled={loading || !input.trim()}
-          style={{ width: 32, height: 32, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: "linear-gradient(135deg,#a8b5c4,#6b7a8f)", color: "#000", opacity: loading || !input.trim() ? 0.4 : 1 }}>↑</button>
+          style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", border: "none", borderRadius: 999, padding: "6px 10px", fontSize: 11, color: "#fff", outline: "none" }} />
+        <button type="button" onClick={() => sendText(input)} disabled={loading || !input.trim()} aria-label="Send"
+          style={{ width: 30, height: 30, borderRadius: "50%", border: "none", cursor: "pointer", flexShrink: 0, background: "linear-gradient(135deg,#a8b5c4,#6b7a8f)", color: "#000", padding: 0, opacity: loading || !input.trim() ? 0.4 : 1 }}>↑</button>
       </div>
     </div>
   );

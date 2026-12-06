@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BrandConfig } from "@/lib/types";
+import ScreenHeader from "./ScreenHeader";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 
@@ -43,18 +44,14 @@ export default function MapsScreen({ onBack }: Props) {
 
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#000", color: "#fff", overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px", flexShrink: 0 }}>
-        <button type="button" onClick={onBack} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", fontSize: 14, cursor: "pointer" }}>←</button>
-        <span style={{ fontSize: 11, fontWeight: 600 }}>Maps</span>
-        <div style={{ width: 24 }} />
-      </div>
-      <div style={{ padding: "0 8px 6px", fontSize: 9, color: "rgba(255,255,255,0.55)", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>📍 {label}</div>
-      {err && <div style={{ fontSize: 9, color: "#fbbf24", padding: "0 8px 4px" }}>{err}</div>}
+      <ScreenHeader title="Maps" onBack={onBack} titleColor="#4ade80" />
+      <div style={{ padding: "0 36px 6px", fontSize: 10, textAlign: "center", color: "rgba(255,255,255,0.65)", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>📍 {label}</div>
+      {err && <div style={{ fontSize: 10, color: "#fbbf24", padding: "0 36px 4px", textAlign: "center", flexShrink: 0 }}>{err}</div>}
       <div style={{ flex: 1, minHeight: 0, background: "#111", position: "relative" }}>
         {mapSrc ? (
           <iframe title="map" src={mapSrc} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} loading="lazy" />
         ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Getting GPS…</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Getting GPS…</div>
         )}
       </div>
     </div>

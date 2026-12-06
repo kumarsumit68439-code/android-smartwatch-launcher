@@ -1,5 +1,7 @@
 "use client";
+import { useState } from "react";
 import { BrandConfig } from "@/lib/types";
+import ScreenHeader from "./ScreenHeader";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 
@@ -9,26 +11,30 @@ const NOTIFS = [
   { app: "Instagram", icon: "📸", title: "priya_21", body: "Liked your photo", time: "1h" },
 ];
 
-export default function NotificationsScreen({ brand, onBack }: Props) {
+export default function NotificationsScreen({ onBack }: Props) {
+  const [items, setItems] = useState(NOTIFS);
+
   return (
-    <div className="w-full h-full flex flex-col p-3 overflow-hidden">
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={onBack} className="text-white/70 text-sm">← Back</button>
-        <span className="text-xs text-white/50 uppercase tracking-wider">Alerts</span>
-        <button className="text-[10px] text-white/40">Clear</button>
-      </div>
-      <div className="flex-1 overflow-y-auto space-y-2 pb-2">
-        {NOTIFS.map((n, i) => (
-          <div key={i} className="glass rounded-2xl p-3">
+    <div className="w-full h-full flex flex-col overflow-hidden bg-black text-white">
+      <ScreenHeader title="Alerts" onBack={onBack} />
+      <div className="flex-1 overflow-y-auto px-3 space-y-2 pb-5 min-h-0">
+        {items.length > 0 && (
+          <div className="flex justify-center">
+            <button onClick={() => setItems([])} className="text-[10px] px-3 py-0.5 rounded-full bg-white/10 text-white/70">Clear all</button>
+          </div>
+        )}
+        {items.length === 0 && <div className="text-[11px] text-white/40 text-center py-8">No notifications</div>}
+        {items.map((n, i) => (
+          <div key={i} className="glass rounded-2xl px-3 py-2.5">
             <div className="flex items-start gap-2.5">
-              <div className="text-xl mt-0.5">{n.icon}</div>
+              <div className="text-xl mt-0.5 shrink-0">{n.icon}</div>
               <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-medium text-white/90">{n.title}</span>
-                  <span className="text-[10px] text-white/40">{n.time}</span>
+                <div className="flex justify-between items-center gap-1">
+                  <span className="text-[12px] font-medium text-white/90 truncate">{n.title}</span>
+                  <span className="text-[10px] text-white/50 shrink-0">{n.time}</span>
                 </div>
-                <p className="text-[11px] text-white/60 mt-0.5 truncate">{n.body}</p>
-                <span className="text-[9px] text-white/30 mt-1 block">{n.app}</span>
+                <p className="text-[11px] text-white/70 mt-0.5 line-clamp-2">{n.body}</p>
+                <span className="text-[10px] text-white/40 mt-1 block">{n.app}</span>
               </div>
             </div>
           </div>

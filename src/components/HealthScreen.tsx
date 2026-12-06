@@ -1,5 +1,6 @@
 "use client";
 import { BrandConfig } from "@/lib/types";
+import ScreenHeader from "./ScreenHeader";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 
@@ -14,20 +15,16 @@ const metrics = [
 
 export default function HealthScreen({ brand, onBack }: Props) {
   return (
-    <div className="w-full h-full flex flex-col p-3 overflow-hidden">
-      <div className="flex items-center justify-between mb-3">
-        <button onClick={onBack} className="text-white/70 text-sm">← Back</button>
-        <span className="text-xs text-white/50 uppercase tracking-wider">Health</span>
-        <div className="w-10" />
-      </div>
-      <div className="flex-1 overflow-y-auto space-y-2.5 pb-2">
+    <div className="w-full h-full flex flex-col overflow-hidden bg-black text-white">
+      <ScreenHeader title="Health" onBack={onBack} titleColor="#fb7185" />
+      <div className="flex-1 overflow-y-auto px-3 space-y-2 pb-5 min-h-0">
         {metrics.map((m) => (
-          <div key={m.label} className="glass rounded-2xl p-3 flex items-center gap-3">
-            <div className="text-2xl">{m.icon}</div>
+          <div key={m.label} className="glass rounded-2xl px-3 py-2.5 flex items-center gap-2.5">
+            <div className="text-xl shrink-0">{m.icon}</div>
             <div className="flex-1 min-w-0">
-              <div className="flex justify-between items-baseline">
-                <span className="text-xs text-white/60">{m.label}</span>
-                <span className="text-sm font-semibold">{m.value}<span className="text-[10px] text-white/50 ml-0.5">{m.unit}</span></span>
+              <div className="flex justify-between items-baseline gap-1">
+                <span className="text-[11px] text-white/70 truncate">{m.label}</span>
+                <span className="text-[13px] font-semibold shrink-0">{m.value}<span className="text-[10px] text-white/60 ml-0.5">{m.unit}</span></span>
               </div>
               <div className="mt-1.5 h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div className="h-full rounded-full" style={{ width: `${m.progress}%`, background: `linear-gradient(90deg, ${brand.color}, ${brand.accent})` }} />

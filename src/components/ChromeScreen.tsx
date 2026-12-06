@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BrandConfig } from "@/lib/types";
+import ScreenHeader from "./ScreenHeader";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 
@@ -36,19 +37,17 @@ export default function ChromeScreen({ onBack }: Props) {
 
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#000", color: "#fff", overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 6px", flexShrink: 0 }}>
-        <button type="button" onClick={() => (src ? setSrc(null) : onBack())} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", fontSize: 14, cursor: "pointer" }}>←</button>
-        <form style={{ flex: 1, display: "flex", gap: 4, minWidth: 0 }} onSubmit={(e) => { e.preventDefault(); go(q); }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or URL" style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", border: "none", borderRadius: 999, padding: "5px 10px", fontSize: 10, color: "#fff", outline: "none" }} />
-          <button type="submit" style={{ background: "#4285f4", border: "none", borderRadius: 999, padding: "4px 10px", fontSize: 10, color: "#fff", cursor: "pointer", flexShrink: 0 }}>Go</button>
-        </form>
-      </div>
+      <ScreenHeader title="Chrome" onBack={() => (src ? setSrc(null) : onBack())} titleColor="#93c5fd" />
+      <form style={{ display: "flex", gap: 4, padding: "0 16px 6px", flexShrink: 0 }} onSubmit={(e) => { e.preventDefault(); go(q); }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or URL" style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", border: "none", borderRadius: 999, padding: "6px 10px", fontSize: 11, color: "#fff", outline: "none" }} />
+        <button type="submit" style={{ background: "#4285f4", border: "none", borderRadius: 999, padding: "5px 11px", fontSize: 11, fontWeight: 600, color: "#fff", cursor: "pointer", flexShrink: 0 }}>Go</button>
+      </form>
       {!src && (
-        <div style={{ flex: 1, overflowY: "auto", padding: 8, minHeight: 0, WebkitOverflowScrolling: "touch" }}>
-          <div style={{ textAlign: "center", fontSize: 28, margin: "12px 0 8px" }}>🌐</div>
-          <div style={{ textAlign: "center", fontSize: 12, fontWeight: 600, marginBottom: 12 }}>Chrome</div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "4px 16px 20px", minHeight: 0, WebkitOverflowScrolling: "touch" }}>
+          <div style={{ textAlign: "center", fontSize: 26, margin: "4px 0 2px" }}>🌐</div>
+          <div style={{ textAlign: "center", fontSize: 11, color: "rgba(255,255,255,0.5)", marginBottom: 10 }}>Search the web</div>
           {SHORTCUTS.map((s) => (
-            <button key={s.name} type="button" onClick={() => { setQ(s.q || s.name); go(s.q || s.name); }} style={{ width: "100%", textAlign: "left", background: "rgba(255,255,255,0.07)", border: "none", borderRadius: 12, padding: "10px 12px", color: "#fff", fontSize: 11, cursor: "pointer", marginBottom: 6 }}>
+            <button key={s.name} type="button" onClick={() => { setQ(s.q || s.name); go(s.q || s.name); }} style={{ width: "100%", textAlign: "left", background: "rgba(255,255,255,0.08)", border: "none", borderRadius: 12, padding: "10px 12px", color: "#fff", fontSize: 12, cursor: "pointer", marginBottom: 6 }}>
               {s.name}
             </button>
           ))}
