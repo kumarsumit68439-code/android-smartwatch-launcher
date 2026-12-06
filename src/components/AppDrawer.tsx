@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { APPS, BrandConfig, Screen } from "@/lib/types";
+import { APPS, BrandConfig, Screen } from '@/lib/types';
 
 interface Props {
   brand: BrandConfig;
@@ -9,39 +9,39 @@ interface Props {
 }
 
 const LAUNCHABLE = new Set([
-  "health", "weather", "music", "notifications", "settings",
-  "playstore", "chrome", "youtube", "whatsapp", "dialer", "siri", "gemini", "maps",
+  'health', 'weather', 'music', 'notifications', 'settings',
+  'playstore', 'chrome', 'youtube', 'whatsapp', 'dialer', 'siri', 'gemini', 'maps',
+  'instagram', 'facebook',
 ]);
 
 // Plain glyphs so Play Store and YouTube no longer render as the same emoji
-const ICON_OVERRIDE: Record<string, string> = { playstore: "▶", youtube: "▶" };
+const ICON_OVERRIDE: Record<string, string> = { playstore: '▶', youtube: '▶' };
 
 export default function AppDrawer({ onSelect, onBack }: Props) {
   const handle = (id: string) => {
-    if (id === "spotify") onSelect("music");
+    if (id === 'spotify') onSelect('music');
     else if (LAUNCHABLE.has(id)) onSelect(id as Screen);
-    else if (id === "instagram" || id === "facebook") onSelect("whatsapp");
-    else if (["zomato", "uber", "blinkit", "myntra", "flipkart", "ola", "paytm", "netflix", "google"].includes(id))
-      onSelect("playstore");
-    else onSelect("face");
+    else if (['zomato', 'uber', 'blinkit', 'myntra', 'flipkart', 'ola', 'paytm', 'netflix', 'google'].includes(id))
+      onSelect('playstore');
+    else onSelect('face');
   };
 
   return (
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#000", overflow: "hidden", color: "#fff" }}>
-      <div style={{ flex: 1, overflowY: "auto", padding: "26px 12px 8px", minHeight: 0 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px 6px", justifyItems: "center" }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', background: '#000', overflow: 'hidden', color: '#fff' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '26px 12px 8px', minHeight: 0 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px 6px', justifyItems: 'center' }}>
           {APPS.map((app) => {
             let bg = `linear-gradient(145deg, ${app.color}, ${app.color}99)`;
-            let color = "#fff";
-            if (app.id === "uber" || app.id === "ola") bg = "#1a1a1a";
-            else if (app.id === "blinkit") { bg = "linear-gradient(145deg,#f8e71c,#e6c200)"; color = "#111"; }
-            else if (app.id === "playstore") { bg = "#ffffff"; color = "#00a152"; }
+            let color = '#fff';
+            if (app.id === 'uber' || app.id === 'ola') bg = '#1a1a1a';
+            else if (app.id === 'blinkit') { bg = 'linear-gradient(145deg,#f8e71c,#e6c200)'; color = '#111'; }
+            else if (app.id === 'playstore') { bg = '#ffffff'; color = '#00a152'; }
             return (
-              <button key={app.id} type="button" onClick={() => handle(app.id)} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, background: "transparent", border: "none", padding: 0, cursor: "pointer", width: "100%", maxWidth: 64 }}>
-                <div style={{ width: 46, height: 46, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, lineHeight: 1, background: bg, color, boxShadow: "0 2px 6px rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.12)" }}>
+              <button key={app.id} type='button' onClick={() => handle(app.id)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', width: '100%', maxWidth: 64 }}>
+                <div style={{ width: 46, height: 46, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, lineHeight: 1, background: bg, color, boxShadow: '0 2px 6px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.12)' }}>
                   {ICON_OVERRIDE[app.id] || app.icon}
                 </div>
-                <span style={{ fontSize: 10, color: "rgba(255,255,255,0.9)", fontWeight: 500, maxWidth: 62, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.2 }}>
+                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.9)', fontWeight: 500, maxWidth: 62, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                   {app.label || app.name}
                 </span>
               </button>
@@ -49,8 +49,8 @@ export default function AppDrawer({ onSelect, onBack }: Props) {
           })}
         </div>
       </div>
-      <button type="button" onClick={onBack} aria-label="Home" style={{ width: "100%", display: "flex", justifyContent: "center", padding: "8px 0 10px", background: "transparent", border: "none", cursor: "pointer", flexShrink: 0 }}>
-        <div style={{ width: 28, height: 4, borderRadius: 999, background: "rgba(255,255,255,0.3)" }} />
+      <button type='button' onClick={onBack} aria-label='Home' style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '8px 0 10px', background: 'transparent', border: 'none', cursor: 'pointer', flexShrink: 0 }}>
+        <div style={{ width: 28, height: 4, borderRadius: 999, background: 'rgba(255,255,255,0.3)' }} />
       </button>
     </div>
   );
