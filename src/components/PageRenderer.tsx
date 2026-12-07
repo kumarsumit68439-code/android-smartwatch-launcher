@@ -4,9 +4,6 @@ import { createElement } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { VNode, resolveHttp } from '@/lib/engine';
 
-// Own renderer: turns the parsed tree into React elements using a built-in default stylesheet.
-// No page scripts run, no iframe is used, and form controls are not rendered.
-
 const SKIP = new Set([
   'script', 'style', 'noscript', 'iframe', 'object', 'embed', 'svg', 'canvas', 'template', 'head', 'title', 'meta',
   'link', 'base', 'input', 'select', 'textarea', 'button', 'option', 'datalist', 'audio', 'video', 'source', 'track', 'map', 'area',
@@ -70,6 +67,15 @@ function safeSrc(raw: string, base: string): string {
   return resolveHttp(raw, base) || '';
 }
 
+/** Resolve any navigable href, including own:// */
+function resolveNav(href: string, base: string): string | null {
+  if (!href || href.startsWith('javascript:')) return null;
+  if (href.startsWith('#')) return null;
+  if (href.startsWith('own://') || href.startsWith('about:')) return href;
+  if (href.startsWith('mailto:') || href.startsWith('tel:')) return null;
+  return resolveHttp(href, base);
+}
+
 interface Props {
   node: VNode;
   base: string;
@@ -98,17 +104,28 @@ function renderNode(n: VNode, base: string, nav: (u: string) => void, key: strin
 
   if (n.tag === 'a') {
     const href = n.attrs.href || '';
-    const abs = resolveHttp(href, base);
+    const abs = resolveNav(href, base);
+    const go = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (abs) nav(abs);
+    };
     return createElement(
       'a',
       {
         key,
-        href: abs || undefined,
+        href: abs || '#',
         title: n.attrs.title,
         style: UA.a,
-        onClick: (e: MouseEvent) => {
-          e.preventDefault();
-          if (abs && !href.startsWith('#')) nav(abs);
+        target: undefined,
+        rel: undefined,
+        onClick: go,
+        onAuxClick: go,
+        onMouseDown: (e: MouseEvent) => {
+          // block middle-click / modified click from opening system tab
+          if (e.button === 1 || e.ctrlKey || e.metaKey || e.shiftKey) {
+            e.preventDefault();
+          }
         },
       },
       kids
@@ -120,5 +137,22 @@ function renderNode(n: VNode, base: string, nav: (u: string) => void, key: strin
 }
 
 export default function PageRenderer({ node, base, onNavigate }: Props) {
-  return <>{renderNode(node, base, onNavigate, 'r')}</>;
+  return createElement(
+    'div',
+    {
+      onClickCapture: (e: MouseEvent) => {
+        const t = e.target as HTMLElement | null;
+        if (!t) return;
+        const a = t.closest && (t.closest('a') as HTMLAnchorElement | null);
+        if (a && a.href && !a.href.startsWith('javascript:')) {
+          // belt-and-suspenders: never leave the app
+          const hrefAttr = a.getAttribute('href') || '';
+          if (hrefAttr.startsWith('http') || hrefAttr.startsWith('own://') || hrefAttr.startsWith('/')) {
+            e.preventDefault();
+          }
+        }
+      },
+    },
+    renderNode(node, base, onNavigate, 'r')
+  );
 }
