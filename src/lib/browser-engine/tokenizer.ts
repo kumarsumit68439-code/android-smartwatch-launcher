@@ -45,11 +45,11 @@ export function tokenize(html: string): Token[] {
       if (!nameMatch) continue;
       const name = nameMatch[1].toLowerCase();
       const attrs: Record<string, string> = {};
-      const attrRe = /([a-zA-Z_:][\w:.-]*)\s*(?=:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-      let m: RegExpExecArray | null;
       const rest = body.slice(nameMatch[0].length);
+      const attrRe = /([a-zA-Z_:][\w:.-]*)\s*(=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+      let m: RegExpExecArray | null;
       while ((m = attrRe.exec(rest))) {
-        attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? "";
+        attrs[m[1].toLowerCase()] = m[3] ?? m[4] ?? m[5] ?? "";
       }
       tokens.push({
         type: "tag-open",
