@@ -103,9 +103,8 @@ export function parseHTML(html: string): { root: VNode; stats: ParseStats } {
 
       const isVoid = selfClosing || VOID.has(name);
       if (!isVoid) {
-        // raw text elements: do not nest-parse until close tag
         if (name === "script" || name === "style" || name === "textarea" || name === "title") {
-          const close = `</${name}`;
+          const close = "</" + name;
           const closeIdx = html.toLowerCase().indexOf(close, i);
           if (closeIdx !== -1) {
             const text = html.slice(i, closeIdx);
@@ -155,8 +154,9 @@ export function findTitle(root: VNode): string {
 export function resolveHttp(href: string, base: string): string | null {
   if (!href || href.startsWith("javascript:") || href.startsWith("data:text")) return null;
   if (href.startsWith("#")) return null;
+  if (href.startsWith("own://") || href.startsWith("about:")) return href;
   try {
-    return new URL(href, base).href;
+    return new URL(href, base.startsWith("own://") ? "https://example.com/" : base).href;
   } catch {
     return null;
   }
