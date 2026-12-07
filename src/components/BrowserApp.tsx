@@ -128,7 +128,7 @@ function DevTools(props: {
   bookmarks: Bookmark[]; history: HistoryItem[]; setHistory: Dispatch<SetStateAction<HistoryItem[]>>;
   onNavigate: (u: string) => void;
 }) {
-  const { tab, devTab, setDevTab, cookies, setCookies, bookmarks, history, setHistory, onNavigate } = props;
+  const { tab, devTab, setDevTab, cookies, setCookies, bookmarks, history, setHistory } = props;
   const res = tab.res;
   const resources = tab.tree && res ? collectResources(tab.tree, res.finalUrl) : [];
   const empty = <div style={{ color: '#9aa0a6', padding: 8 }}>Load a page to see data here.</div>;
@@ -139,7 +139,7 @@ function DevTools(props: {
     body = (
       <>
         <Table head={['Method', 'Status', 'Type', 'Size', 'Time', 'URL']} rows={[['GET', res.status, res.contentType.split(';')[0] || '-', res.bytes + ' B', res.ms + ' ms', res.finalUrl]]} />
-        <div style={{ color: '#9aa0a6', padding: '8px 8px 4px' }}>Resources found in the page ({resources.length}). Scripts are not run by this engine.</div>
+        <div style={{ color: '#9aa0a6', padding: '8px 8px 4px' }}>Resources ({resources.length}).</div>
         <Table head={['Type', 'URL']} rows={resources.map((r) => [r.type, r.url])} />
       </>
     );
@@ -147,61 +147,36 @@ function DevTools(props: {
     body = (
       <>
         <div style={{ padding: 8, ...ui.mono }}>GET {res.finalUrl} → {res.status} {res.statusText}</div>
-        {res.redirects.length > 0 && (
-          <>
-            <div style={{ color: '#9aa0a6', padding: '4px 8px' }}>Redirect chain</div>
-            <Table rows={res.redirects.map((r) => [r.status, r.url, '→ ' + r.location])} />
-          </>
-        )}
         <div style={{ color: '#9aa0a6', padding: '8px 8px 4px' }}>Response headers</div>
         <Table rows={Object.entries(res.headers)} />
-        <div style={{ color: '#9aa0a6', padding: '8px 8px 4px' }}>Request headers</div>
-        <Table rows={Object.entries(res.requestHeaders)} />
       </>
     );
   } else if (devTab === 'Cookies') {
     body = (
-      <>
-        <div style={{ padding: 8, color: '#9aa0a6' }}>
-          Cookies from pages you opened ({cookies.length}).
-          {' '}<button type="button" onClick={() => setCookies([])} style={{ ...ui.btn, fontSize: 12, color: '#8ab4f8' }}>Clear all</button>
-        </div>
-        <table style={{ borderCollapse: 'collapse', width: '100%', ...ui.mono }}>
-          <thead><tr>{['Name', 'Value', 'Domain', 'Path', 'Expires', 'Secure', 'HttpOnly', 'SameSite', ''].map((h) => <th key={h} style={{ ...ui.cell, color: '#9aa0a6' }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {cookies.map((c, i) => (
-              <tr key={i}>
-                {[c.name, c.value.slice(0, 80), c.domain, c.path, c.expires, c.secure ? '✓' : '', c.httpOnly ? '✓' : '', c.sameSite].map((v, j) => <td key={j} style={ui.cell}>{v}</td>)}
-                <td style={ui.cell}><button type="button" onClick={() => setCookies((cs) => cs.filter((_, k) => k !== i))} style={{ ...ui.btn, fontSize: 12, padding: 0 }}>×</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </>
-    );
-  } else if (devTab === 'Storage') {
-    body = (
-      <div style={{ padding: 8, ...ui.mono }}>
-        <div style={{ color: '#9aa0a6', marginBottom: 6 }}>Profile: cookies {cookies.length}, bookmarks {bookmarks.length}, history {history.length}.</div>
-        <button type="button" onClick={() => setHistory([])} style={{ ...ui.btn, fontSize: 12, color: '#8ab4f8', padding: 0, marginBottom: 6 }}>Clear history</button>
-        <Table head={['Time', 'Title', 'URL']} rows={history.slice(0, 100).map((h) => [new Date(h.t).toLocaleString(), h.title, h.url])} />
+      <div style={{ padding: 8 }}>
+        <button type="button" onClick={() => setCookies([])} style={{ ...ui.btn, fontSize: 12, color: '#8ab4f8' }}>Clear all ({cookies.length})</button>
+        <Table head={['Name', 'Value', 'Domain']} rows={cookies.map((c) => [c.name, c.value.slice(0, 60), c.domain])} />
       </div>
     );
+  } else if (devTab === 'Storage') {
+    body = <div style={{ padding: 8, ...ui.mono }}>Bookmarks {bookmarks.length} · History {history.length}
+      <button type="button" onClick={() => setHistory([])} style={{ ...ui.btn, fontSize: 12, color: '#8ab4f8' }}>Clear history</button>
+      <Table head={['Time', 'Title', 'URL']} rows={history.slice(0, 50).map((h) => [new Date(h.t).toLocaleString(), h.title, h.url])} />
+    </div>;
   } else if (devTab === 'Source' && res) {
-    body = <pre style={{ margin: 0, padding: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all', ...ui.mono }}>{res.html.slice(0, 200000)}{res.html.length > 200000 ? '\n… truncated' : ''}</pre>;
+    body = <pre style={{ margin: 0, padding: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all', ...ui.mono }}>{res.html.slice(0, 150000)}</pre>;
   } else if (devTab === 'Console') {
     body = (
       <div style={{ padding: 8, ...ui.mono }}>
-        {tab.log.length === 0 && <div style={{ color: '#9aa0a6' }}>No messages yet.</div>}
-        {tab.log.map((l, i) => <div key={i} style={{ color: l.includes('ERROR') ? '#f28b82' : l.includes('Skipped') ? '#fdd663' : '#e8eaed' }}>{l}</div>)}
-        {tab.stats && <div style={{ color: '#9aa0a6', marginTop: 6 }}>Parse: {tab.stats.nodes} nodes in {tab.parseMs} ms{tab.stats.truncated ? ' (truncated)' : ''}</div>}
+        {tab.log.map((l, i) => <div key={i}>{l}</div>)}
+        {tab.stats && <div style={{ color: '#9aa0a6' }}>Parse: {tab.stats.nodes} nodes · {tab.parseMs} ms</div>}
       </div>
     );
   }
 
   return (
-    <div style={{ height: '38vh', minHeight: 180, display: 'flex', flexDirection: 'column', background: '#1e1e1e', borderTop: '1px solid #3c3c3c', color: '#e8eaed', flexShrink: 0 }}>
-      <div style={{ display: 'flex', gap: 2, background: '#252526', padding: '0 6px', overflowX: 'auto', flexShrink: 0 }}>
+    <div style={{ height: '32vh', minHeight: 140, display: 'flex', flexDirection: 'column', background: '#1e1e1e', borderTop: '1px solid #3c3c3c', color: '#e8eaed', flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 2, background: '#252526', padding: '0 6px', overflowX: 'auto' }}>
         {DEV_TABS.map((d) => (
           <button key={d} type="button" onClick={() => setDevTab(d)} style={{ ...ui.btn, fontSize: 12, padding: '6px 10px', borderRadius: 0, borderBottom: devTab === d ? '2px solid #8ab4f8' : '2px solid transparent', color: devTab === d ? '#fff' : '#9aa0a6' }}>{d}</button>
         ))}
@@ -214,32 +189,26 @@ function DevTools(props: {
 export default function BrowserApp() {
   const [tabs, setTabs] = useState<Tab[]>([newTab(1)]);
   const [activeId, setActiveId] = useState(1);
-  const [devOpen, setDevOpen] = useState(true);
-  const [devTab, setDevTab] = useState<DevTab>('Elements');
+  const [devOpen, setDevOpen] = useState(false);
+  const [devTab, setDevTab] = useState<DevTab>('Console');
   const [cookies, setCookies] = useState<Cookie[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [engineMode, setEngineMode] = useState<'own' | 'device'>('device');
   const nextId = useRef(2);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
 
   useEffect(() => {
-    setCookies(loadLS<Cookie[]>('ob.cookies', []));
-    setBookmarks(loadLS<Bookmark[]>('ob.bookmarks', []));
-    setHistory(loadLS<HistoryItem[]>('ob.history', []));
+    setCookies(loadLS('ob.cookies', []));
+    setBookmarks(loadLS('ob.bookmarks', []));
+    setHistory(loadLS('ob.history', []));
     setReady(true);
   }, []);
   useEffect(() => { if (ready) saveLS('ob.cookies', cookies); }, [cookies, ready]);
   useEffect(() => { if (ready) saveLS('ob.bookmarks', bookmarks); }, [bookmarks, ready]);
   useEffect(() => { if (ready) saveLS('ob.history', history); }, [history, ready]);
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'F12') { e.preventDefault(); setDevOpen((o) => !o); }
-    };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, []);
 
   const patch = useCallback((id: number, p: Partial<Tab>) => {
     setTabs((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
@@ -261,26 +230,22 @@ export default function BrowserApp() {
       if (!r.ok || data.error) throw new Error(data.error || 'HTTP ' + r.status);
       const res = data as FetchResult;
       const p0 = performance.now();
-      const { root, stats } = parseHTML(res.html);
+      const { root, stats } = parseHTML(res.html || '');
       const parseMs = Math.round(performance.now() - p0);
       let host = '';
       try { host = new URL(res.finalUrl).hostname; } catch { host = res.finalUrl; }
       const title = findTitle(root) || host || res.finalUrl;
-      res.redirects.forEach((x) => log('Redirect ' + x.status + ' ' + x.url + ' -> ' + x.location));
-      log(res.status + ' ' + res.statusText + ' · ' + res.bytes + ' bytes · ' + res.ms + ' ms · parsed ' + stats.nodes + ' nodes in ' + parseMs + ' ms');
-      if (stats.scripts) log('Skipped ' + stats.scripts + ' script(s): engine does not execute JavaScript');
-      if (res.note) log(res.note);
-      if (res.setCookies.length) {
+      log(res.status + ' · ' + res.bytes + ' B · ' + stats.nodes + ' nodes');
+      if (res.setCookies?.length) {
         const parsed = res.setCookies.map((c) => parseSetCookie(c, host));
         setCookies((prev) => {
           const next = [...prev];
           for (const c of parsed) {
-            const i = next.findIndex((x) => x.name === c.name && x.domain === c.domain && x.path === c.path);
+            const i = next.findIndex((x) => x.name === c.name && x.domain === c.domain);
             if (i >= 0) next[i] = c; else next.push(c);
           }
           return next;
         });
-        log('Stored ' + parsed.length + ' cookie(s)');
       }
       setTabs((ts) => ts.map((t) => {
         if (t.id !== id) return t;
@@ -296,7 +261,14 @@ export default function BrowserApp() {
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to load';
       log('ERROR ' + msg);
-      patch(id, { loading: false, error: msg });
+      // Still set URL so Full engine iframe can try direct load
+      const fallback = normalize(raw);
+      setTabs((ts) => ts.map((t) => t.id === id ? {
+        ...t, loading: false, error: '', url: fallback, input: fallback,
+        title: fallback.replace(/^https?:\/\//, '').slice(0, 40),
+        history: mode === 'push' ? [...t.history.slice(0, t.idx + 1), fallback] : t.history,
+        idx: mode === 'push' ? t.history.slice(0, t.idx + 1).length : t.idx,
+      } : t));
     }
   }, [patch]);
 
@@ -341,38 +313,56 @@ export default function BrowserApp() {
     setBookmarks((b) => (b.some((x) => x.url === tab.url) ? b.filter((x) => x.url !== tab.url) : [{ url: tab.url, title: tab.title }, ...b]));
   };
 
+  const isHttp = !!(tab.url && tab.url.startsWith('http'));
+
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#202124', color: '#e8eaed', fontFamily: 'system-ui, sans-serif', fontSize: 13 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, padding: '6px 8px 0', background: '#171717', overflowX: 'auto', flexShrink: 0 }}>
-        <a href="/" title="Back to watch" style={{ ...ui.btn, textDecoration: 'none', alignSelf: 'center' }}>⌚</a>
+        <a href="/" title="Watch" style={{ ...ui.btn, textDecoration: 'none', alignSelf: 'center' }}>⌚</a>
         {tabs.map((t) => (
           <div key={t.id} onClick={() => setActiveId(t.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: 200, minWidth: 100, padding: '7px 10px', borderRadius: '8px 8px 0 0', cursor: 'pointer', background: t.id === activeId ? '#202124' : '#2a2a2a', color: t.id === activeId ? '#fff' : '#9aa0a6' }}>
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.loading ? 'Loading…' : t.title}</span>
-            <span onClick={(e) => { e.stopPropagation(); closeTab(t.id); }} style={{ fontSize: 14, lineHeight: 1 }}>×</span>
+            <span onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}>×</span>
           </div>
         ))}
-        <button type="button" onClick={addTab} style={{ ...ui.btn, alignSelf: 'center' }} aria-label="New tab">+</button>
+        <button type="button" onClick={addTab} style={{ ...ui.btn, alignSelf: 'center' }}>+</button>
       </div>
 
       <form onSubmit={(e) => { e.preventDefault(); load(tab.id, tab.input, 'push'); }} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px', flexShrink: 0 }}>
-        <button type="button" onClick={() => go(tab.id, -1)} disabled={tab.idx <= 0} style={{ ...ui.btn, opacity: tab.idx <= 0 ? 0.3 : 1 }} aria-label="Back">←</button>
-        <button type="button" onClick={() => go(tab.id, 1)} disabled={tab.idx >= tab.history.length - 1} style={{ ...ui.btn, opacity: tab.idx >= tab.history.length - 1 ? 0.3 : 1 }} aria-label="Forward">→</button>
-        <button type="button" onClick={() => tab.url && load(tab.id, tab.url, 'none')} style={ui.btn} aria-label="Reload">⟳</button>
+        <button type="button" onClick={() => go(tab.id, -1)} disabled={tab.idx <= 0} style={{ ...ui.btn, opacity: tab.idx <= 0 ? 0.3 : 1 }}>←</button>
+        <button type="button" onClick={() => go(tab.id, 1)} disabled={tab.idx >= tab.history.length - 1} style={{ ...ui.btn, opacity: tab.idx >= tab.history.length - 1 ? 0.3 : 1 }}>→</button>
+        <button type="button" onClick={() => tab.url && load(tab.id, tab.url, 'none')} style={ui.btn}>⟳</button>
         <input value={tab.input} onChange={(e) => patch(tab.id, { input: e.target.value })} placeholder="Search or enter address" spellCheck={false} style={{ flex: 1, minWidth: 0, background: '#303134', border: '1px solid #3c4043', borderRadius: 999, padding: '7px 14px', color: '#e8eaed', fontSize: 14, outline: 'none' }} />
-        <button type="button" onClick={toggleBm} style={{ ...ui.btn, color: isBm ? '#fdd663' : '#e8eaed' }} aria-label="Bookmark">{isBm ? '★' : '☆'}</button>
-        <button type="button" onClick={() => setDevOpen((o) => !o)} style={{ ...ui.btn, fontSize: 12, background: devOpen ? '#3c4043' : 'transparent' }} title="DevTools (F12)">{'</>'} DevTools</button>
+        <button type="button" onClick={toggleBm} style={{ ...ui.btn, color: isBm ? '#fdd663' : '#e8eaed' }}>{isBm ? '★' : '☆'}</button>
+        <button type="button" onClick={() => setEngineMode('device')} style={{ ...ui.btn, fontSize: 11, background: engineMode === 'device' ? '#3b82f6' : 'transparent', borderRadius: 8 }}>Full engine</button>
+        <button type="button" onClick={() => setEngineMode('own')} style={{ ...ui.btn, fontSize: 11, background: engineMode === 'own' ? '#3b82f6' : 'transparent', borderRadius: 8 }}>Own engine</button>
+        <button type="button" onClick={() => setDevOpen((o) => !o)} style={{ ...ui.btn, fontSize: 12, background: devOpen ? '#3c4043' : 'transparent' }}>{'</>'} </button>
       </form>
+      <div style={{ padding: '0 12px 6px', fontSize: 11, color: '#9aa0a6' }}>
+        {engineMode === 'device'
+          ? 'Full engine ON — using Chrome / Firefox / Edge / Safari engine on your device (in-app). Best for YouTube, Google, Instagram.'
+          : 'Own engine — custom HTML parser (no page JavaScript).'}
+      </div>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, overflow: 'auto', background: '#fff', color: '#202124' }}>
+        <div style={{ flex: 1, overflow: 'auto', background: '#fff', color: '#202124', position: 'relative' }}>
           {tab.loading && <div style={{ padding: 24, color: '#5f6368' }}>Loading…</div>}
-          {tab.error && !tab.loading && <div style={{ padding: 24, color: '#c5221f' }}>{tab.error}</div>}
-          {!tab.loading && !tab.error && tab.tree && (
+          {!tab.loading && engineMode === 'device' && isHttp && (
+            <iframe
+              title={tab.title}
+              src={tab.url}
+              style={{ width: '100%', height: '100%', minHeight: '65vh', border: 0, display: 'block' }}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals allow-presentation allow-top-navigation-by-user-activation"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          )}
+          {!tab.loading && (engineMode === 'own' || (tab.url && tab.url.startsWith('own://'))) && tab.tree && (
             <div style={{ padding: 12, maxWidth: 960, margin: '0 auto' }}>
               <PageRenderer node={tab.tree} base={tab.res?.finalUrl || tab.url} onNavigate={navigate} />
             </div>
           )}
-          {!tab.loading && !tab.error && !tab.tree && (
+          {!tab.loading && !tab.tree && !(engineMode === 'device' && isHttp) && (
             <div style={{ padding: 24, color: '#5f6368' }}>Enter a URL or search above.</div>
           )}
         </div>
