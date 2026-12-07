@@ -15,22 +15,30 @@ function youtubeId(url: string): string | null {
       const m = u.pathname.match(/\/(embed|shorts|v)\/([^/?]+)/);
       if (m) return m[2];
     }
-  } catch {}
+  } catch {
+    /* ignore */
+  }
   return null;
 }
 
 function escapeHtml(s: string) {
-  return s.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">").replace(/"/g, """);
+  return s
+    .replace(/&/g, "&" + "amp;")
+    .replace(/</g, "&" + "lt;")
+    .replace(/>/g, "&" + "gt;")
+    .replace(/"/g, "&" + "quot;");
 }
 
 async function handleYouTube(url: string, id: string) {
   let title = "YouTube Video";
   let author = "";
-  let thumbnail = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  let thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
 
   try {
     const oembed = await fetch(
-      `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`,
+      "https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=" +
+        id +
+        "&format=json",
       { headers: { "User-Agent": UA } }
     );
     if (oembed.ok) {
@@ -39,28 +47,25 @@ async function handleYouTube(url: string, id: string) {
       author = j.author_name || "";
       thumbnail = j.thumbnail_url || thumbnail;
     }
-  } catch {}
+  } catch {
+    /* ignore */
+  }
 
-  const html = `<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title>
-<style>
-body{font-family:system-ui;margin:16px;background:#0f0f0f;color:#f1f1f1}
-h1{font-size:22px;font-weight:700;color:#fff}
-.meta{color:#aaa;font-size:14px;margin:8px 0}
-a{color:#3ea6ff}
-.box{margin:16px 0;padding:12px;background:#212121;border-radius:12px}
-</style></head><body>
-<h1>${escapeHtml(title)}</h1>
-<p class="meta">${escapeHtml(author)} · YouTube</p>
-<div class="box"><p>Video player is shown in the native media region (custom engine layout).</p>
-<p><a href="https://www.youtube.com/watch?v=${id}">Open on YouTube</a></p>
-<p><a href="https://www.youtube.com">YouTube Home</a></p>
-</div>
-</body></html>`;
+  const html =
+    "<!DOCTYPE html><html><head><title>" +
+    escapeHtml(title) +
+    "</title><style>body{font-family:system-ui;margin:16px;background:#0f0f0f;color:#f1f1f1}h1{font-size:22px;font-weight:700;color:#fff}.meta{color:#aaa;font-size:14px;margin:8px 0}a{color:#3ea6ff}.box{margin:16px 0;padding:12px;background:#212121;border-radius:12px}</style></head><body><h1>" +
+    escapeHtml(title) +
+    "</h1><p class=\"meta\">" +
+    escapeHtml(author) +
+    " · YouTube</p><div class=\"box\"><p>Video metadata loaded by custom engine.</p><p><a href=\"https://www.youtube.com/watch?v=" +
+    id +
+    "\">Open on YouTube</a></p></div></body></html>";
 
   return NextResponse.json({
     mode: "youtube",
     url,
-    finalUrl: `https://www.youtube.com/watch?v=${id}`,
+    finalUrl: "https://www.youtube.com/watch?v=" + id,
     videoId: id,
     title,
     author,
@@ -100,20 +105,35 @@ export async function GET(req: NextRequest) {
     });
 
     const contentType = res.headers.get("content-type") || "";
-    const setCookie = typeof (res.headers as any).getSetCookie === "function" ? (res.headers as any).getSetCookie() : [];
+    const setCookie =
+      typeof (res.headers as { getSetCookie?: () => string[] }).getSetCookie === "function"
+        ? (res.headers as { getSetCookie: () => string[] }).getSetCookie()
+        : [];
     const cookieHeader = res.headers.get("set-cookie");
     const cookies = setCookie.length ? setCookie : cookieHeader ? [cookieHeader] : [];
 
     let html = "";
-    if (contentType.includes("html") || contentType.includes("xml") || contentType.includes("text") || !contentType) {
+    if (
+      contentType.includes("html") ||
+      contentType.includes("xml") ||
+      contentType.includes("text") ||
+      !contentType
+    ) {
       html = await res.text();
-      if (html.length > 1_500_000) html = html.slice(0, 1_500_000);
+      if (html.length > 1500000) html = html.slice(0, 1500000);
     } else {
-      html = `<!DOCTYPE html><html><body><h1>Non-HTML response</h1><p>Content-Type: ${contentType}</p><p>Status: ${res.status}</p></body></html>`;
+      html =
+        "<!DOCTYPE html><html><body><h1>Non-HTML response</h1><p>Content-Type: " +
+        contentType +
+        "</p><p>Status: " +
+        res.status +
+        "</p></body></html>";
     }
 
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : target.hostname;
+    const title = titleMatch
+      ? titleMatch[1].replace(/\s+/g, " ").trim()
+      : target.hostname;
 
     return NextResponse.json({
       mode: "html",
@@ -129,12 +149,16 @@ export async function GET(req: NextRequest) {
       },
       cookies,
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Fetch failed";
     return NextResponse.json(
       {
-        error: e?.message || "Fetch failed",
+        error: msg,
         mode: "error",
-        html: `<!DOCTYPE html><html><body><h1>Could not load</h1><p>${escapeHtml(String(e?.message || e))}</p></body></html>`,
+        html:
+          "<!DOCTYPE html><html><body><h1>Could not load</h1><p>" +
+          escapeHtml(msg) +
+          "</p></body></html>",
       },
       { status: 502 }
     );
