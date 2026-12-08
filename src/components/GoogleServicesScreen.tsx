@@ -252,7 +252,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       if (!r.ok || !data.apiKey) throw new Error(data.error || 'Create failed');
       setUpdateKey(data.apiKey);
       localStorage.setItem(LS_UPDATE_KEY, data.apiKey);
-      setMsg('API key created — copy to Vercel WATCH_UPDATE_API_KEY');
+      setMsg('API key created');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Create failed');
     } finally {
@@ -266,13 +266,13 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       await navigator.clipboard.writeText(updateKey);
       setMsg('Key copied');
     } catch {
-      setMsg('Copy failed — select key manually');
+      setMsg('Copy failed');
     }
   };
 
   const checkUpdates = async (mode: 'secured' | 'playground' = 'secured') => {
     if (mode === 'secured' && !updateKey.trim()) {
-      setMsg('Create an API key first, or use Playground');
+      setMsg('Create API key first');
       setTab('apikeys');
       return;
     }
@@ -297,10 +297,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           latest: data.latest,
           mode: data.mode || mode,
         });
-        setMsg(
-          (mode === 'playground' ? 'Playground · ' : '') +
-            (data.available ? 'Update available' : 'Up to date')
-        );
+        setMsg(data.available ? 'Update available' : 'Up to date');
       }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Network error');
@@ -324,14 +321,14 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       }
       if (playAction === 'status') {
         setUpdateInfo({ available: false, latest: data.latest, mode: 'playground' });
-        setMsg('Status: OS ' + version + ' · latest ' + data.latest?.version);
+        setMsg('OS ' + version + ' · latest ' + data.latest?.version);
       } else if (playAction === 'changelog') {
         setUpdateInfo({
           available: !!data.available,
           latest: data.latest,
           mode: 'playground',
         });
-        setMsg('Changelog loaded');
+        setMsg('Changelog');
       } else {
         setUpdateInfo({
           available: !!data.available,
@@ -407,12 +404,12 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         >
           {!clientId ? (
             <div style={{ fontSize: 9, lineHeight: 1.4, color: '#f28b82', textAlign: 'center', padding: 8 }}>
-              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env.
+              Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in Vercel
             </div>
           ) : (
             <>
               <div id="gsi-btn-watch" style={{ minHeight: 44 }} />
-              {!gsiReady && <div style={{ fontSize: 9, opacity: 0.5 }}>Loading Google…</div>}
+              {!gsiReady && <div style={{ fontSize: 9, opacity: 0.5 }}>Loading…</div>}
             </>
           )}
         </div>
@@ -530,16 +527,14 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               disabled={checking}
               style={primaryBtn(brand.color)}
             >
-              {checking ? 'Checking…' : 'Check with API key'}
+              {checking ? 'Checking…' : 'Check updates'}
             </button>
             <button
               type="button"
-              onClick={() => {
-                setTab('playground');
-              }}
+              onClick={() => setTab('playground')}
               style={{ ...primaryBtn('#5f6368'), marginTop: 6 }}
             >
-              Open Playground (no key)
+              Playground
             </button>
             {updateInfo?.error && (
               <div style={{ fontSize: 9, color: '#f28b82', marginTop: 8 }}>{updateInfo.error}</div>
@@ -593,9 +588,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         {tab === 'playground' && (
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>API playground</div>
-            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', margin: '0 0 8px', lineHeight: 1.35 }}>
-              Bina API key ke select karke check karo.
-            </p>
             <label style={labelStyle}>Action</label>
             <select
               value={playAction}
@@ -607,7 +599,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               <option value="status">Version status</option>
             </select>
             <button type="button" onClick={runPlayground} disabled={checking} style={primaryBtn('#8ab4f8')}>
-              {checking ? 'Running…' : 'Run (no key)'}
+              {checking ? 'Running…' : 'Run'}
             </button>
             {updateInfo?.latest && (playAction === 'changelog' || updateInfo.available) && (
               <div style={{ marginTop: 10, fontSize: 9, lineHeight: 1.4 }}>
@@ -635,9 +627,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         {tab === 'apikeys' && (
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Create API key</div>
-            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', margin: '0 0 8px', lineHeight: 1.35 }}>
-              Key yahin create hogi. Wahi value Vercel <b>WATCH_UPDATE_API_KEY</b> me dalo (secured checks ke liye).
-            </p>
             <button type="button" onClick={createApiKey} disabled={creating} style={primaryBtn('#1a73e8')}>
               {creating ? 'Creating…' : '+ Create API key'}
             </button>
@@ -663,17 +652,10 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                   disabled={checking}
                   style={primaryBtn(brand.color)}
                 >
-                  {checking ? 'Verifying…' : 'Verify key · check updates'}
+                  {checking ? 'Verifying…' : 'Verify key'}
                 </button>
               </div>
-            ) : (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 8 }}>
-                Abhi koi key nahi — Create dabao
-              </div>
-            )}
-            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 12, lineHeight: 1.4 }}>
-              Playground bina key ke kaam karta hai. Secured check ke liye create + Vercel env match zaroori hai.
-            </div>
+            ) : null}
           </>
         )}
 
