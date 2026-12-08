@@ -12,7 +12,7 @@ interface Props {
 
 const LAUNCHABLE = new Set([
   'health', 'weather', 'music', 'notifications', 'settings',
-  'playstore', 'chrome', 'youtube', 'whatsapp', 'dialer', 'siri', 'gemini', 'maps',
+  'playstore', 'chrome', 'youtube', 'youtubemusic', 'whatsapp', 'dialer', 'siri', 'gemini', 'maps',
   'instagram', 'facebook', 'google',
 ]);
 
@@ -54,7 +54,7 @@ export default function AppDrawer({ onSelect, onBack }: Props) {
                 <div style={{ width: size, height: size, borderRadius: enhanced ? 14 : '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, lineHeight: 1, background: bg, color, boxShadow: enhanced ? '0 4px 12px rgba(0,0,0,0.45)' : '0 2px 6px rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.12)' }}>
                   {ICON_OVERRIDE[app.id] || app.icon}
                 </div>
-                <span style={{ fontSize: enhanced ? 10 : 10, color: 'rgba(255,255,255,0.9)', fontWeight: enhanced ? 600 : 500, maxWidth: 62, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
+                <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.9)', fontWeight: enhanced ? 600 : 500, maxWidth: 62, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
                   {app.label || app.name}
                 </span>
               </button>
