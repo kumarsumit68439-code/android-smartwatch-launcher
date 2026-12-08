@@ -20,6 +20,7 @@ import GeminiScreen from './GeminiScreen';
 import MapsScreen from './MapsScreen';
 import InstagramScreen from './InstagramScreen';
 import FacebookScreen from './FacebookScreen';
+import GoogleServicesScreen from './GoogleServicesScreen';
 
 interface Props { brandId: Brand; onClose: () => void; }
 
@@ -73,6 +74,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case 'siri': return <SiriScreen brand={brand} onBack={goHome} />;
       case 'gemini': return <GeminiScreen brand={brand} onBack={goHome} />;
       case 'maps': return <MapsScreen brand={brand} onBack={goHome} />;
+      case 'google': return <GoogleServicesScreen brand={brand} onBack={goHome} />;
       case 'sim': return <SimSetup brand={brand} onComplete={handleSimComplete} />;
       default: return <WatchFace brand={brand} shape={shape} onOpenApps={() => setScreen('apps')} onOpenNotifications={() => setScreen('notifications')} onOpenQuick={() => setScreen('apps')} />;
     }
@@ -125,6 +127,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
 
       <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, padding: '0 12px', maxWidth: 360 }}>
         {navBtn('apps', 'Apps')}
+        {navBtn('google', 'Google')}
         {navBtn('face', 'Face')}
         {navBtn('siri', 'Siri')}
         {navBtn('gemini', 'Gemini')}
