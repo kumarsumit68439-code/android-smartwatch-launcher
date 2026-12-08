@@ -23,8 +23,6 @@ export default function MiniMusicControls() {
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
 
-  if (!m.fabVisible && !m.panelOpen) return null;
-
   const runSearch = async () => {
     if (!q.trim()) return;
     setSearching(true);
@@ -36,34 +34,33 @@ export default function MiniMusicControls() {
 
   return (
     <>
-      {m.fabVisible && (
-        <button
-          type="button"
-          onClick={() => m.setPanelOpen(!m.panelOpen)}
-          aria-label="Music controls"
-          style={{
-            position: 'absolute',
-            right: 6,
-            bottom: 28,
-            zIndex: 40,
-            width: 28,
-            height: 28,
-            borderRadius: '50%',
-            border: 'none',
-            cursor: 'pointer',
-            background: m.playing ? 'linear-gradient(135deg,#ff0000,#cc0000)' : 'rgba(40,40,40,0.95)',
-            color: '#fff',
-            fontSize: 12,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 0,
-          }}
-        >
-          🎙️
-        </button>
-      )}
+      {/* 🎙️ always visible — only panel hides */}
+      <button
+        type="button"
+        onClick={() => m.setPanelOpen(!m.panelOpen)}
+        aria-label="Music controls"
+        style={{
+          position: 'absolute',
+          right: 6,
+          bottom: 28,
+          zIndex: 40,
+          width: 28,
+          height: 28,
+          borderRadius: '50%',
+          border: 'none',
+          cursor: 'pointer',
+          background: m.playing ? 'linear-gradient(135deg,#ff0000,#cc0000)' : 'rgba(40,40,40,0.95)',
+          color: '#fff',
+          fontSize: 12,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 0,
+        }}
+      >
+        🎙️
+      </button>
 
       {m.panelOpen && (
         <div
@@ -217,50 +214,7 @@ export default function MiniMusicControls() {
               </button>
             </form>
           )}
-
-          <button
-            type="button"
-            onClick={() => {
-              m.setFabVisible(false);
-              m.setPanelOpen(false);
-            }}
-            style={{
-              marginTop: 8,
-              width: '100%',
-              fontSize: 9,
-              padding: '4px',
-              borderRadius: 6,
-              border: 'none',
-              background: 'rgba(255,255,255,0.08)',
-              color: 'rgba(255,255,255,0.55)',
-              cursor: 'pointer',
-            }}
-          >
-            Hide 🎙️ (music keeps playing)
-          </button>
         </div>
-      )}
-
-      {!m.fabVisible && (
-        <button
-          type="button"
-          onClick={() => m.setFabVisible(true)}
-          style={{
-            position: 'absolute',
-            right: 6,
-            bottom: 8,
-            zIndex: 40,
-            fontSize: 8,
-            padding: '2px 6px',
-            borderRadius: 6,
-            border: 'none',
-            background: 'rgba(0,0,0,0.5)',
-            color: 'rgba(255,255,255,0.5)',
-            cursor: 'pointer',
-          }}
-        >
-          Show 🎙️
-        </button>
       )}
     </>
   );
