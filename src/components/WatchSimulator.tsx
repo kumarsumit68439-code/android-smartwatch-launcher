@@ -21,6 +21,9 @@ import MapsScreen from './MapsScreen';
 import InstagramScreen from './InstagramScreen';
 import FacebookScreen from './FacebookScreen';
 import GoogleServicesScreen from './GoogleServicesScreen';
+import YouTubeMusicScreen from './YouTubeMusicScreen';
+import { MusicPlayerProvider } from './MusicPlayerContext';
+import MiniMusicControls from './MiniMusicControls';
 
 interface Props { brandId: Brand; onClose: () => void; }
 
@@ -54,6 +57,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
       case 'notifications': return <NotificationsScreen brand={brand} onBack={goHome} />;
       case 'weather': return <WeatherScreen brand={brand} onBack={goHome} />;
       case 'music': return <MusicScreen brand={brand} onBack={goHome} />;
+      case 'youtubemusic': return <YouTubeMusicScreen brand={brand} onBack={goHome} />;
       case 'settings': return (
         <SettingsScreen
           brand={brand}
@@ -93,6 +97,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
   );
 
   return (
+    <MusicPlayerProvider>
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999, background: '#000', color: '#fff',
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -117,6 +122,8 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
             <div style={{ padding: 2, background: '#000', borderRadius: radius }}>
               <div style={{ width: dispW, height: dispH, borderRadius: isRound ? '50%' : 24, overflow: 'hidden', background: '#000', position: 'relative' }}>
                 <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', color: '#fff' }}>{renderScreen()}</div>
+                {/* Mini player overlay — stays across apps; music keeps playing */}
+                {simDone && <MiniMusicControls />}
               </div>
             </div>
             <button type='button' onClick={() => setScreen('apps')} style={{ position: 'absolute', right: -6, top: '30%', width: 14, height: 32, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'linear-gradient(90deg,#bbb,#f0f0f0 50%,#888)', boxShadow: '2px 0 4px rgba(0,0,0,0.4)' }} aria-label='Crown' />
@@ -127,6 +134,7 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
 
       <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, padding: '0 12px', maxWidth: 360 }}>
         {navBtn('apps', 'Apps')}
+        {navBtn('youtubemusic', 'Music')}
         {navBtn('google', 'Google')}
         {navBtn('face', 'Face')}
         {navBtn('siri', 'Siri')}
@@ -138,5 +146,6 @@ export default function WatchSimulator({ brandId, onClose }: Props) {
         </button>
       </div>
     </div>
+    </MusicPlayerProvider>
   );
 }
