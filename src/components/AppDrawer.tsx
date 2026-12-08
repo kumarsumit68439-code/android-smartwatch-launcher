@@ -11,17 +11,16 @@ interface Props {
 const LAUNCHABLE = new Set([
   'health', 'weather', 'music', 'notifications', 'settings',
   'playstore', 'chrome', 'youtube', 'whatsapp', 'dialer', 'siri', 'gemini', 'maps',
-  'instagram', 'facebook',
+  'instagram', 'facebook', 'google',
 ]);
 
-// Plain glyphs so Play Store and YouTube no longer render as the same emoji
 const ICON_OVERRIDE: Record<string, string> = { playstore: '▶', youtube: '▶' };
 
 export default function AppDrawer({ onSelect, onBack }: Props) {
   const handle = (id: string) => {
     if (id === 'spotify') onSelect('music');
     else if (LAUNCHABLE.has(id)) onSelect(id as Screen);
-    else if (['zomato', 'uber', 'blinkit', 'myntra', 'flipkart', 'ola', 'paytm', 'netflix', 'google'].includes(id))
+    else if (['zomato', 'uber', 'blinkit', 'myntra', 'flipkart', 'ola', 'paytm', 'netflix'].includes(id))
       onSelect('playstore');
     else onSelect('face');
   };
