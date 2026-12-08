@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { BrandConfig } from '@/lib/types';
+import {
+  DEFAULT_WATCH_VERSION,
+  featuresForVersion,
+  getInstalledVersion,
+  setInstalledVersion,
+  type WatchFeatures,
+} from '@/lib/watchVersion';
 
 interface Props {
   brand: BrandConfig;
@@ -11,19 +18,8 @@ interface Props {
 type Phase = 'boot' | 'login' | 'app';
 type Tab = 'updates' | 'profile' | 'account' | 'apikeys' | 'playground';
 
-type GoogleUser = {
-  email: string;
-  name: string;
-  picture?: string;
-  sub?: string;
-};
-
-type Profile = {
-  displayName: string;
-  bio: string;
-  theme: string;
-};
-
+type GoogleUser = { email: string; name: string; picture?: string; sub?: string };
+type Profile = { displayName: string; bio: string; theme: string };
 type UpdateInfo = {
   available: boolean;
   latest?: { version: string; build: string; sizeMb: number; changelog: string[] };
@@ -33,9 +29,7 @@ type UpdateInfo = {
 
 const LS_USER = 'watch.google.user';
 const LS_PROFILE = 'watch.google.profile';
-const LS_VERSION = 'watch.os.version';
 const LS_UPDATE_KEY = 'watch.update.apiKey';
-const DEFAULT_VERSION = '1.0.0';
 
 function loadJSON<T>(k: string, d: T): T {
   try {
@@ -133,17 +127,24 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
   const [tab, setTab] = useState<Tab>('updates');
   const [user, setUser] = useState<GoogleUser | null>(null);
   const [profile, setProfile] = useState<Profile>({ displayName: '', bio: '', theme: '#1a73e8' });
-  const [version, setVersion] = useState(DEFAULT_VERSION);
+  const [version, setVersion] = useState(DEFAULT_WATCH_VERSION);
+  const [features, setFeatures] = useState<WatchFeatures>(() => featuresForVersion(DEFAULT_WATCH_VERSION));
   const [updateKey, setUpdateKey] = useState('');
   const [gsiReady, setGsiReady] = useState(false);
   const [msg, setMsg] = useState('');
   const [checking, setChecking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [playAction, setPlayAction] = useState<'check' | 'changelog' | 'status'>('check');
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
+
+  const applyVersion = useCallback((v: string) => {
+    setVersion(v);
+    setFeatures(featuresForVersion(v));
+  }, []);
 
   useEffect(() => {
     const u = loadJSON<GoogleUser | null>(LS_USER, null);
@@ -155,10 +156,10 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         theme: '#1a73e8',
       })
     );
-    setVersion(localStorage.getItem(LS_VERSION) || DEFAULT_VERSION);
+    applyVersion(getInstalledVersion());
     setUpdateKey(localStorage.getItem(LS_UPDATE_KEY) || '');
     setPhase(u ? 'app' : 'login');
-  }, []);
+  }, [applyVersion]);
 
   const onCredential = useCallback((response: { credential: string }) => {
     const payload = parseJwtPayload(response.credential);
@@ -186,7 +187,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
 
   useEffect(() => {
     if (phase !== 'login' || !clientId || typeof window === 'undefined') return;
-
     const mountBtn = () => {
       if (!window.google?.accounts?.id) return;
       window.google.accounts.id.initialize({
@@ -209,7 +209,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         });
       }
     };
-
     if (window.google?.accounts?.id) {
       mountBtn();
       return;
@@ -319,24 +318,14 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         setMsg(data.error || 'Failed');
         return;
       }
-      if (playAction === 'status') {
-        setUpdateInfo({ available: false, latest: data.latest, mode: 'playground' });
-        setMsg('OS ' + version + ' · latest ' + data.latest?.version);
-      } else if (playAction === 'changelog') {
-        setUpdateInfo({
-          available: !!data.available,
-          latest: data.latest,
-          mode: 'playground',
-        });
-        setMsg('Changelog');
-      } else {
-        setUpdateInfo({
-          available: !!data.available,
-          latest: data.latest,
-          mode: 'playground',
-        });
-        setMsg(data.available ? 'Update available' : 'No new update');
-      }
+      setUpdateInfo({
+        available: !!data.available,
+        latest: data.latest,
+        mode: 'playground',
+      });
+      if (playAction === 'status') setMsg('OS ' + version + ' · latest ' + data.latest?.version);
+      else if (playAction === 'changelog') setMsg('Changelog');
+      else setMsg(data.available ? 'Update available' : 'No new update');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Network error');
     } finally {
@@ -344,17 +333,29 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     }
   };
 
+  /** Pure in-app install — no browser file download */
   const downloadUpdate = async () => {
-    if (!updateInfo?.available || !updateInfo.latest) return;
+    if (!updateInfo?.available || !updateInfo.latest || downloading) return;
     setDownloading(true);
+    setProgress(0);
     setMsg('Downloading…');
-    await new Promise((r) => setTimeout(r, 1600));
+
+    // Simulated package stream inside the watch app only
+    for (let p = 0; p <= 100; p += 10) {
+      await new Promise((r) => setTimeout(r, 120));
+      setProgress(p);
+    }
+
+    setMsg('Installing…');
+    await new Promise((r) => setTimeout(r, 500));
+
     const v = updateInfo.latest.version;
-    localStorage.setItem(LS_VERSION, v);
-    setVersion(v);
+    setInstalledVersion(v); // only now does the watch unlock new features
+    applyVersion(v);
     setUpdateInfo({ available: false, latest: updateInfo.latest, mode: updateInfo.mode });
     setDownloading(false);
-    setMsg('Update ' + v + ' installed');
+    setProgress(100);
+    setMsg('Installed ' + v);
   };
 
   if (phase === 'boot') {
@@ -403,7 +404,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           }}
         >
           {!clientId ? (
-            <div style={{ fontSize: 9, lineHeight: 1.4, color: '#f28b82', textAlign: 'center', padding: 8 }}>
+            <div style={{ fontSize: 9, color: '#f28b82', textAlign: 'center', padding: 8 }}>
               Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in Vercel
             </div>
           ) : (
@@ -420,9 +421,23 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     );
   }
 
+  const tabs: [Tab, string][] = [
+    ['updates', 'Updates'],
+    ...(features.googlePlayground ? ([['playground', 'Play']] as [Tab, string][]) : []),
+    ['apikeys', 'API'],
+    ['profile', 'Profile'],
+    ['account', 'Account'],
+  ];
+
   return (
     <div style={shell}>
-      <div style={{ padding: '8px 10px', background: profile.theme || '#1a73e8', flexShrink: 0 }}>
+      <div
+        style={{
+          padding: '8px 10px',
+          background: features.uiThemeV2 ? profile.theme || '#1a73e8' : '#1a73e8',
+          flexShrink: 0,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {user?.picture ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -482,15 +497,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       </div>
 
       <div style={{ display: 'flex', gap: 3, padding: '6px 6px 4px', overflowX: 'auto', flexShrink: 0 }}>
-        {(
-          [
-            ['updates', 'Updates'],
-            ['playground', 'Play'],
-            ['apikeys', 'API'],
-            ['profile', 'Profile'],
-            ['account', 'Account'],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -519,22 +526,15 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>System update</div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>
-              Current <b style={{ color: '#fff' }}>{version}</b>
+              Installed <b style={{ color: '#fff' }}>{version}</b>
             </div>
             <button
               type="button"
               onClick={() => checkUpdates('secured')}
-              disabled={checking}
+              disabled={checking || downloading}
               style={primaryBtn(brand.color)}
             >
               {checking ? 'Checking…' : 'Check updates'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('playground')}
-              style={{ ...primaryBtn('#5f6368'), marginTop: 6 }}
-            >
-              Playground
             </button>
             {updateInfo?.error && (
               <div style={{ fontSize: 9, color: '#f28b82', marginTop: 8 }}>{updateInfo.error}</div>
@@ -554,7 +554,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                   <span style={{ fontSize: 8, opacity: 0.7 }}>build {updateInfo.latest.build}</span>
                 </div>
                 <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 6 }}>
-                  {updateInfo.latest.sizeMb} MB
+                  {updateInfo.latest.sizeMb} MB · in-app only
                 </div>
                 <ul
                   style={{
@@ -569,6 +569,28 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
+                {downloading && (
+                  <div style={{ marginTop: 10 }}>
+                    <div
+                      style={{
+                        height: 6,
+                        borderRadius: 4,
+                        background: 'rgba(255,255,255,0.12)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: progress + '%',
+                          height: '100%',
+                          background: '#34a853',
+                          transition: 'width 0.1s linear',
+                        }}
+                      />
+                    </div>
+                    <div style={{ fontSize: 9, marginTop: 4 }}>{progress}%</div>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={downloadUpdate}
@@ -585,7 +607,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           </>
         )}
 
-        {tab === 'playground' && (
+        {tab === 'playground' && features.googlePlayground && (
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>API playground</div>
             <label style={labelStyle}>Action</label>
@@ -609,16 +631,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
-                {updateInfo.available && (
-                  <button
-                    type="button"
-                    onClick={downloadUpdate}
-                    disabled={downloading}
-                    style={{ ...primaryBtn('#34a853'), marginTop: 8 }}
-                  >
-                    {downloading ? 'Installing…' : 'Download & install'}
-                  </button>
-                )}
               </div>
             )}
           </>
@@ -668,21 +680,29 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               onChange={(e) => setProfile({ ...profile, displayName: e.target.value })}
               style={inputStyle}
             />
-            <label style={labelStyle}>Bio</label>
-            <textarea
-              value={profile.bio}
-              onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-              rows={3}
-              style={{ ...inputStyle, resize: 'none' }}
-              placeholder="About you"
-            />
-            <label style={labelStyle}>Theme color</label>
-            <input
-              type="color"
-              value={profile.theme}
-              onChange={(e) => setProfile({ ...profile, theme: e.target.value })}
-              style={{ width: '100%', height: 28, border: 'none', background: 'transparent' }}
-            />
+            {features.googleProfileBio ? (
+              <>
+                <label style={labelStyle}>Bio</label>
+                <textarea
+                  value={profile.bio}
+                  onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                  rows={3}
+                  style={{ ...inputStyle, resize: 'none' }}
+                  placeholder="About you"
+                />
+                <label style={labelStyle}>Theme color</label>
+                <input
+                  type="color"
+                  value={profile.theme}
+                  onChange={(e) => setProfile({ ...profile, theme: e.target.value })}
+                  style={{ width: '100%', height: 28, border: 'none', background: 'transparent' }}
+                />
+              </>
+            ) : (
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', margin: '8px 0' }}>
+                Bio & theme unlock after system update
+              </div>
+            )}
             <button type="button" onClick={saveProfile} style={{ ...primaryBtn(brand.color), marginTop: 8 }}>
               Save profile
             </button>
@@ -707,7 +727,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                 {profile.displayName || user?.name}
               </div>
               <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>{user?.email}</div>
-              {profile.bio ? (
+              {features.googleProfileBio && profile.bio ? (
                 <div style={{ fontSize: 9, marginTop: 8, lineHeight: 1.35, color: 'rgba(255,255,255,0.7)' }}>
                   {profile.bio}
                 </div>
