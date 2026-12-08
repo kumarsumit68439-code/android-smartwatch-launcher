@@ -130,6 +130,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
   const [version, setVersion] = useState(DEFAULT_WATCH_VERSION);
   const [features, setFeatures] = useState<WatchFeatures>(() => featuresForVersion(DEFAULT_WATCH_VERSION));
   const [updateKey, setUpdateKey] = useState('');
+  const [keyVisible, setKeyVisible] = useState(false);
   const [gsiReady, setGsiReady] = useState(false);
   const [msg, setMsg] = useState('');
   const [checking, setChecking] = useState(false);
@@ -251,6 +252,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       if (!r.ok || !data.apiKey) throw new Error(data.error || 'Create failed');
       setUpdateKey(data.apiKey);
       localStorage.setItem(LS_UPDATE_KEY, data.apiKey);
+      setKeyVisible(false);
       setMsg('API key created');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Create failed');
@@ -267,6 +269,27 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     } catch {
       setMsg('Copy failed');
     }
+  };
+
+  const maskKey = (k: string) => {
+    if (k.length <= 10) return '•'.repeat(Math.min(k.length, 12));
+    return k.slice(0, 6) + '•'.repeat(12) + k.slice(-4);
+  };
+
+  const deleteApiKey = () => {
+    if (!updateKey) return;
+    localStorage.removeItem(LS_UPDATE_KEY);
+    setUpdateKey('');
+    setKeyVisible(false);
+    setMsg('API key deleted');
+  };
+
+  const revokeApiKey = () => {
+    if (!updateKey) return;
+    localStorage.removeItem(LS_UPDATE_KEY);
+    setUpdateKey('');
+    setKeyVisible(false);
+    setMsg('API key revoked');
   };
 
   const checkUpdates = async (mode: 'secured' | 'playground' | 'open' = 'open') => {
@@ -635,8 +658,13 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         {tab === 'apikeys' && (
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Create API key</div>
-            <button type="button" onClick={createApiKey} disabled={creating} style={primaryBtn('#1a73e8')}>
-              {creating ? 'Creating…' : '+ Create API key'}
+            <button
+              type="button"
+              onClick={createApiKey}
+              disabled={creating || !!updateKey}
+              style={primaryBtn('#1a73e8')}
+            >
+              {creating ? 'Creating…' : updateKey ? 'Key active' : '+ Create API key'}
             </button>
             {updateKey ? (
               <div style={{ marginTop: 10 }}>
@@ -649,19 +677,44 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                     fontSize: 8,
                   }}
                 >
-                  {updateKey}
+                  {keyVisible ? updateKey : maskKey(updateKey)}
                 </div>
-                <button type="button" onClick={copyKey} style={{ ...primaryBtn('#5f6368'), marginBottom: 6 }}>
-                  Copy key
-                </button>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => setKeyVisible((v) => !v)}
+                    style={{ ...primaryBtn('#5f6368'), flex: 1, marginBottom: 0 }}
+                  >
+                    {keyVisible ? 'Hide' : 'Unhide'}
+                  </button>
+                  <button type="button" onClick={copyKey} style={{ ...primaryBtn('#5f6368'), flex: 1, marginBottom: 0 }}>
+                    Copy
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => checkUpdates('secured')}
                   disabled={checking}
-                  style={primaryBtn(brand.color)}
+                  style={{ ...primaryBtn(brand.color), marginBottom: 6 }}
                 >
                   {checking ? 'Verifying…' : 'Verify key'}
                 </button>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={revokeApiKey}
+                    style={{ ...primaryBtn('#b06000'), flex: 1, marginBottom: 0 }}
+                  >
+                    Revoke
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteApiKey}
+                    style={{ ...primaryBtn('#c5221f'), flex: 1, marginBottom: 0 }}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             ) : null}
           </>
