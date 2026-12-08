@@ -15,7 +15,8 @@ const LATEST = {
     "Stability improvements for Google account sync",
     "Performance tweaks for weather and maps",
   ],
-};\n
+};
+
 function payload(clientVersion: string, mode: string) {
   const available = clientVersion !== LATEST.version;
   return {
@@ -37,7 +38,6 @@ export async function GET(req: NextRequest) {
     req.headers.get("x-watch-api-key") ||
     "";
 
-  // Playground: no API key needed — select & check only
   if (mode === "playground" || mode === "demo") {
     return NextResponse.json({
       ...payload(clientVersion, "playground"),
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(payload(clientVersion, "secured"));
 }
 
-/** POST: create a new watch update API key (client stores it; set same value in Vercel) */
+/** POST: create a new watch update API key */
 export async function POST(req: NextRequest) {
   let body: { action?: string } = {};
   try {
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     instructions: [
       "Key created in app",
       "Copy this key into Vercel → Environment Variables → WATCH_UPDATE_API_KEY",
-      "Redeploy, then Verify key works for secured update checks",
+      "Redeploy, then Verify key for secured checks",
       "Playground tab works without any key",
     ],
   });
