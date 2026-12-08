@@ -9,7 +9,7 @@ interface Props {
 }
 
 type Phase = 'boot' | 'login' | 'app';
-type Tab = 'updates' | 'profile' | 'account' | 'apikeys';
+type Tab = 'updates' | 'profile' | 'account' | 'apikeys' | 'playground';
 
 type GoogleUser = {
   email: string;
@@ -22,6 +22,13 @@ type Profile = {
   displayName: string;
   bio: string;
   theme: string;
+};
+
+type UpdateInfo = {
+  available: boolean;
+  latest?: { version: string; build: string; sizeMb: number; changelog: string[] };
+  error?: string;
+  mode?: string;
 };
 
 const LS_USER = 'watch.google.user';
@@ -131,12 +138,10 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
   const [gsiReady, setGsiReady] = useState(false);
   const [msg, setMsg] = useState('');
   const [checking, setChecking] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [updateInfo, setUpdateInfo] = useState<{
-    available: boolean;
-    latest?: { version: string; build: string; sizeMb: number; changelog: string[] };
-    error?: string;
-  } | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [playAction, setPlayAction] = useState<'check' | 'changelog' | 'status'>('check');
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
@@ -234,33 +239,106 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     setMsg('Profile saved');
   };
 
-  const saveUpdateKey = () => {
-    localStorage.setItem(LS_UPDATE_KEY, updateKey.trim());
-    setMsg('Update API key saved');
+  const createApiKey = async () => {
+    setCreating(true);
+    setMsg('');
+    try {
+      const r = await fetch('/api/watch/updates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create' }),
+      });
+      const data = await r.json();
+      if (!r.ok || !data.apiKey) throw new Error(data.error || 'Create failed');
+      setUpdateKey(data.apiKey);
+      localStorage.setItem(LS_UPDATE_KEY, data.apiKey);
+      setMsg('API key created — copy to Vercel WATCH_UPDATE_API_KEY');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Create failed');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const checkUpdates = async () => {
-    if (!updateKey.trim()) {
-      setMsg('Add update API key first');
+  const copyKey = async () => {
+    if (!updateKey) return;
+    try {
+      await navigator.clipboard.writeText(updateKey);
+      setMsg('Key copied');
+    } catch {
+      setMsg('Copy failed — select key manually');
+    }
+  };
+
+  const checkUpdates = async (mode: 'secured' | 'playground' = 'secured') => {
+    if (mode === 'secured' && !updateKey.trim()) {
+      setMsg('Create an API key first, or use Playground');
       setTab('apikeys');
       return;
     }
     setChecking(true);
     setMsg('');
     try {
+      const q =
+        mode === 'playground'
+          ? '/api/watch/updates?mode=playground&current=' + encodeURIComponent(version)
+          : '/api/watch/updates?key=' +
+            encodeURIComponent(updateKey.trim()) +
+            '&current=' +
+            encodeURIComponent(version);
+      const r = await fetch(q);
+      const data = await r.json();
+      if (!r.ok) {
+        setUpdateInfo({ available: false, error: data.error || 'Check failed', mode });
+        setMsg(data.error || 'Check failed');
+      } else {
+        setUpdateInfo({
+          available: !!data.available,
+          latest: data.latest,
+          mode: data.mode || mode,
+        });
+        setMsg(
+          (mode === 'playground' ? 'Playground · ' : '') +
+            (data.available ? 'Update available' : 'Up to date')
+        );
+      }
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Network error');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const runPlayground = async () => {
+    setChecking(true);
+    setMsg('');
+    try {
       const r = await fetch(
-        '/api/watch/updates?key=' +
-          encodeURIComponent(updateKey.trim()) +
-          '&current=' +
-          encodeURIComponent(version)
+        '/api/watch/updates?mode=playground&current=' + encodeURIComponent(version)
       );
       const data = await r.json();
       if (!r.ok) {
-        setUpdateInfo({ available: false, error: data.error || 'Check failed' });
-        setMsg(data.error || 'Check failed');
+        setUpdateInfo({ available: false, error: data.error || 'Failed', mode: 'playground' });
+        setMsg(data.error || 'Failed');
+        return;
+      }
+      if (playAction === 'status') {
+        setUpdateInfo({ available: false, latest: data.latest, mode: 'playground' });
+        setMsg('Status: OS ' + version + ' · latest ' + data.latest?.version);
+      } else if (playAction === 'changelog') {
+        setUpdateInfo({
+          available: !!data.available,
+          latest: data.latest,
+          mode: 'playground',
+        });
+        setMsg('Changelog loaded');
       } else {
-        setUpdateInfo({ available: !!data.available, latest: data.latest });
-        setMsg(data.available ? 'Update available' : 'Watch is up to date');
+        setUpdateInfo({
+          available: !!data.available,
+          latest: data.latest,
+          mode: 'playground',
+        });
+        setMsg(data.available ? 'Update available' : 'No new update');
       }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Network error');
@@ -277,7 +355,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     const v = updateInfo.latest.version;
     localStorage.setItem(LS_VERSION, v);
     setVersion(v);
-    setUpdateInfo({ available: false, latest: updateInfo.latest });
+    setUpdateInfo({ available: false, latest: updateInfo.latest, mode: updateInfo.mode });
     setDownloading(false);
     setMsg('Update ' + v + ' installed');
   };
@@ -312,11 +390,10 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
             G
           </div>
           <div style={{ fontSize: 14, fontWeight: 700 }}>Sign in</div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 4, lineHeight: 1.35 }}>
-            Use your Google Account for this watch
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 4 }}>
+            Google Account for this watch
           </div>
         </div>
-
         <div
           style={{
             flex: 1,
@@ -330,8 +407,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         >
           {!clientId ? (
             <div style={{ fontSize: 9, lineHeight: 1.4, color: '#f28b82', textAlign: 'center', padding: 8 }}>
-              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env. Optional: GOOGLE_CLIENT_SECRET (server only).
-              Authorized JavaScript origins me apna Vercel URL add karein.
+              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env.
             </div>
           ) : (
             <>
@@ -340,7 +416,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
             </>
           )}
         </div>
-
         <button type="button" onClick={onBack} style={backBtn}>
           ← Apps
         </button>
@@ -413,9 +488,10 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         {(
           [
             ['updates', 'Updates'],
+            ['playground', 'Play'],
+            ['apikeys', 'API'],
             ['profile', 'Profile'],
             ['account', 'Account'],
-            ['apikeys', 'API'],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button
@@ -446,10 +522,24 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           <>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>System update</div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>
-              Current version <b style={{ color: '#fff' }}>{version}</b>
+              Current <b style={{ color: '#fff' }}>{version}</b>
             </div>
-            <button type="button" onClick={checkUpdates} disabled={checking} style={primaryBtn(brand.color)}>
-              {checking ? 'Checking…' : 'Check for updates'}
+            <button
+              type="button"
+              onClick={() => checkUpdates('secured')}
+              disabled={checking}
+              style={primaryBtn(brand.color)}
+            >
+              {checking ? 'Checking…' : 'Check with API key'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('playground');
+              }}
+              style={{ ...primaryBtn('#5f6368'), marginTop: 6 }}
+            >
+              Open Playground (no key)
             </button>
             {updateInfo?.error && (
               <div style={{ fontSize: 9, color: '#f28b82', marginTop: 8 }}>{updateInfo.error}</div>
@@ -466,14 +556,11 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               >
                 <div style={{ fontSize: 11, fontWeight: 700 }}>
                   {updateInfo.latest.version}{' '}
-                  <span style={{ fontSize: 8, fontWeight: 500, opacity: 0.7 }}>
-                    build {updateInfo.latest.build}
-                  </span>
+                  <span style={{ fontSize: 8, opacity: 0.7 }}>build {updateInfo.latest.build}</span>
                 </div>
                 <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 6 }}>
                   {updateInfo.latest.sizeMb} MB
                 </div>
-                <div style={{ fontSize: 9, fontWeight: 600, marginBottom: 4 }}>What's new</div>
                 <ul
                   style={{
                     margin: 0,
@@ -495,14 +582,98 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
                 >
                   {downloading ? 'Installing…' : 'Download & install'}
                 </button>
-                <div style={{ fontSize: 8, opacity: 0.45, marginTop: 6 }}>
-                  Update applies only after download completes
-                </div>
               </div>
             )}
             {updateInfo && !updateInfo.available && !updateInfo.error && (
-              <div style={{ fontSize: 10, marginTop: 10, color: '#81c995' }}>✓ No new update</div>
+              <div style={{ fontSize: 10, marginTop: 10, color: '#81c995' }}>✓ Up to date</div>
             )}
+          </>
+        )}
+
+        {tab === 'playground' && (
+          <>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>API playground</div>
+            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', margin: '0 0 8px', lineHeight: 1.35 }}>
+              Bina API key ke select karke check karo.
+            </p>
+            <label style={labelStyle}>Action</label>
+            <select
+              value={playAction}
+              onChange={(e) => setPlayAction(e.target.value as typeof playAction)}
+              style={{ ...inputStyle, appearance: 'auto' }}
+            >
+              <option value="check">Check for updates</option>
+              <option value="changelog">Show changelog</option>
+              <option value="status">Version status</option>
+            </select>
+            <button type="button" onClick={runPlayground} disabled={checking} style={primaryBtn('#8ab4f8')}>
+              {checking ? 'Running…' : 'Run (no key)'}
+            </button>
+            {updateInfo?.latest && (playAction === 'changelog' || updateInfo.available) && (
+              <div style={{ marginTop: 10, fontSize: 9, lineHeight: 1.4 }}>
+                <div style={{ fontWeight: 700 }}>v{updateInfo.latest.version}</div>
+                <ul style={{ margin: '4px 0 0', paddingLeft: 14 }}>
+                  {updateInfo.latest.changelog.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+                {updateInfo.available && (
+                  <button
+                    type="button"
+                    onClick={downloadUpdate}
+                    disabled={downloading}
+                    style={{ ...primaryBtn('#34a853'), marginTop: 8 }}
+                  >
+                    {downloading ? 'Installing…' : 'Download & install'}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === 'apikeys' && (
+          <>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Create API key</div>
+            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', margin: '0 0 8px', lineHeight: 1.35 }}>
+              Key yahin create hogi. Wahi value Vercel <b>WATCH_UPDATE_API_KEY</b> me dalo (secured checks ke liye).
+            </p>
+            <button type="button" onClick={createApiKey} disabled={creating} style={primaryBtn('#1a73e8')}>
+              {creating ? 'Creating…' : '+ Create API key'}
+            </button>
+            {updateKey ? (
+              <div style={{ marginTop: 10 }}>
+                <label style={labelStyle}>Your key</label>
+                <div
+                  style={{
+                    ...inputStyle,
+                    wordBreak: 'break-all',
+                    fontFamily: 'ui-monospace,monospace',
+                    fontSize: 8,
+                  }}
+                >
+                  {updateKey}
+                </div>
+                <button type="button" onClick={copyKey} style={{ ...primaryBtn('#5f6368'), marginBottom: 6 }}>
+                  Copy key
+                </button>
+                <button
+                  type="button"
+                  onClick={() => checkUpdates('secured')}
+                  disabled={checking}
+                  style={primaryBtn(brand.color)}
+                >
+                  {checking ? 'Verifying…' : 'Verify key · check updates'}
+                </button>
+              </div>
+            ) : (
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 8 }}>
+                Abhi koi key nahi — Create dabao
+              </div>
+            )}
+            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 12, lineHeight: 1.4 }}>
+              Playground bina key ke kaam karta hai. Secured check ke liye create + Vercel env match zaroori hai.
+            </div>
           </>
         )}
 
@@ -561,41 +732,12 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               ) : null}
             </div>
             <div style={{ marginTop: 12, fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
-              <div>Account ID: {user?.sub?.slice(0, 12) || '—'}…</div>
               <div>Watch OS: {version}</div>
               <div>Brand: {brand.fullName}</div>
             </div>
             <button type="button" onClick={signOut} style={{ ...primaryBtn('rgba(255,255,255,0.12)'), marginTop: 12 }}>
               Sign out
             </button>
-          </>
-        )}
-
-        {tab === 'apikeys' && (
-          <>
-            <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>Update API key</div>
-            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', lineHeight: 1.35, margin: '0 0 8px' }}>
-              Same value as Vercel <b>WATCH_UPDATE_API_KEY</b>. Checks if a new update is available.
-            </p>
-            <input
-              value={updateKey}
-              onChange={(e) => setUpdateKey(e.target.value)}
-              placeholder="Your update API key"
-              style={inputStyle}
-            />
-            <button type="button" onClick={saveUpdateKey} style={{ ...primaryBtn(brand.color), marginTop: 8 }}>
-              Save key
-            </button>
-            <button type="button" onClick={checkUpdates} style={{ ...primaryBtn('#5f6368'), marginTop: 6 }}>
-              Verify key · check updates
-            </button>
-            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 12, lineHeight: 1.4 }}>
-              Vercel env:
-              <br />• NEXT_PUBLIC_GOOGLE_CLIENT_ID
-              <br />• GOOGLE_CLIENT_SECRET (server only)
-              <br />• WATCH_UPDATE_API_KEY
-              <br />• WATCH_LATEST_VERSION (optional)
-            </div>
           </>
         )}
       </div>
