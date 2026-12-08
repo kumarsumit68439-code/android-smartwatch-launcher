@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { BrandConfig } from "@/lib/types";
 import ScreenHeader from "./ScreenHeader";
+import { handleMusicIntent, useMusicPlayer } from "./MusicPlayerContext";
 
 interface Props { brand: BrandConfig; onBack: () => void; }
 type Msg = { role: "user" | "assistant"; content: string };
@@ -16,8 +17,9 @@ function speak(text: string) {
 }
 
 export default function GeminiScreen({ onBack }: Props) {
+  const music = useMusicPlayer();
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "Hi, I'm Gemini. Tap mic or type." },
+    { role: "assistant", content: "Hi, I'm Gemini. Try: play Shape of You from YouTube" },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -38,6 +40,12 @@ export default function GeminiScreen({ onBack }: Props) {
     setMessages(next);
     setLoading(true);
     try {
+      const musicReply = await handleMusicIntent(t, music);
+      if (musicReply) {
+        setMessages((m) => [...m, { role: "assistant", content: musicReply }]);
+        if (voiceOn) speak(musicReply);
+        return;
+      }
       const res = await fetch("/api/gemini", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -57,7 +65,7 @@ export default function GeminiScreen({ onBack }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [messages, loading, voiceOn]);
+  }, [messages, loading, voiceOn, music]);
 
   const startListen = () => {
     const SR = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
