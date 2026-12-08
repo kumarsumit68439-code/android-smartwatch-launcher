@@ -4,7 +4,7 @@ export type Screen =
   | "face" | "apps" | "notifications" | "health" | "weather" | "music"
   | "settings" | "quick" | "playstore" | "chrome" | "youtube" | "whatsapp"
   | "dialer" | "sim" | "siri" | "gemini" | "maps" | "instagram" | "facebook"
-  | "google";
+  | "google" | "youtubemusic";
 
 export interface BrandConfig {
   id: Brand; name: string; fullName: string; color: string; accent: string;
@@ -25,6 +25,7 @@ export const APPS = [
   { id: "playstore", name: "Play Store", icon: "▶️", color: "#00c853", label: "Play" },
   { id: "chrome", name: "Chrome", icon: "🌐", color: "#4285f4", label: "Chrome" },
   { id: "youtube", name: "YouTube", icon: "▶️", color: "#ff0000", label: "YouTube" },
+  { id: "youtubemusic", name: "YT Music", icon: "🎵", color: "#ff0000", label: "YT Music" },
   { id: "whatsapp", name: "WhatsApp", icon: "💬", color: "#25d366", label: "WhatsApp" },
   { id: "instagram", name: "Instagram", icon: "📸", color: "#e1306c", label: "Instagram" },
   { id: "facebook", name: "Facebook", icon: "f", color: "#1877f2", label: "Facebook" },
