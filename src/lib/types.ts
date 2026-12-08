@@ -3,7 +3,8 @@ export type WatchShape = "round" | "square";
 export type Screen =
   | "face" | "apps" | "notifications" | "health" | "weather" | "music"
   | "settings" | "quick" | "playstore" | "chrome" | "youtube" | "whatsapp"
-  | "dialer" | "sim" | "siri" | "gemini" | "maps";
+  | "dialer" | "sim" | "siri" | "gemini" | "maps" | "instagram" | "facebook"
+  | "google";
 
 export interface BrandConfig {
   id: Brand; name: string; fullName: string; color: string; accent: string;
