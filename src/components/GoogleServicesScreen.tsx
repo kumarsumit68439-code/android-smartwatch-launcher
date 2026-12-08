@@ -8,7 +8,8 @@ interface Props {
   onBack: () => void;
 }
 
-type Tab = 'home' | 'account' | 'apikeys' | 'system';
+type Phase = 'boot' | 'login' | 'app';
+type Tab = 'updates' | 'profile' | 'account' | 'apikeys';
 
 type GoogleUser = {
   email: string;
@@ -17,22 +18,18 @@ type GoogleUser = {
   sub?: string;
 };
 
-type ApiKeys = {
-  googleClientId: string;
-  youtubeApiKey: string;
-  geminiApiKey: string;
-  mapsApiKey: string;
+type Profile = {
+  displayName: string;
+  bio: string;
+  theme: string;
 };
 
 const LS_USER = 'watch.google.user';
-const LS_KEYS = 'watch.google.apikeys';
+const LS_PROFILE = 'watch.google.profile';
+const LS_VERSION = 'watch.os.version';
+const LS_UPDATE_KEY = 'watch.update.apiKey';
 
-const defaultKeys = (): ApiKeys => ({
-  googleClientId: '',
-  youtubeApiKey: '',
-  geminiApiKey: '',
-  mapsApiKey: '',
-});
+const DEFAULT_VERSION = '1.0.0';
 
 function loadJSON<T>(k: string, d: T): T {
   try {
@@ -69,26 +66,43 @@ declare global {
 }
 
 export default function GoogleServicesScreen({ brand, onBack }: Props) {
-  const [tab, setTab] = useState<Tab>('home');
+  const [phase, setPhase] = useState<Phase>('boot');
+  const [tab, setTab] = useState<Tab>('updates');
   const [user, setUser] = useState<GoogleUser | null>(null);
-  const [keys, setKeys] = useState<ApiKeys>(defaultKeys);
-  const [msg, setMsg] = useState('');
+  const [profile, setProfile] = useState<Profile>({ displayName: '', bio: '', theme: '#1a73e8' });
+  const [version, setVersion] = useState(DEFAULT_VERSION);
+  const [updateKey, setUpdateKey] = useState('');
   const [gsiReady, setGsiReady] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    available: boolean;
+    latest?: { version: string; build: string; sizeMb: number; changelog: string[] };
+    error?: string;
+  } | null>(null);
+
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
   useEffect(() => {
-    setUser(loadJSON<GoogleUser | null>(LS_USER, null));
-    setKeys(loadJSON<ApiKeys>(LS_KEYS, defaultKeys()));
+    const u = loadJSON<GoogleUser | null>(LS_USER, null);
+    setUser(u);
+    setProfile(
+      loadJSON<Profile>(LS_PROFILE, {
+        displayName: u?.name || '',
+        bio: '',
+        theme: '#1a73e8',
+      })
+    );
+    setVersion(localStorage.getItem(LS_VERSION) || DEFAULT_VERSION);
+    setUpdateKey(localStorage.getItem(LS_UPDATE_KEY) || '');
+    setPhase(u ? 'app' : 'login');
   }, []);
-
-  const clientId =
-    keys.googleClientId ||
-    (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID : '') ||
-    '';
 
   const onCredential = useCallback((response: { credential: string }) => {
     const payload = parseJwtPayload(response.credential);
     if (!payload?.email) {
-      setMsg('Sign-in response invalid');
+      setMsg('Sign-in failed');
       return;
     }
     const u: GoogleUser = {
@@ -99,14 +113,20 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     };
     setUser(u);
     localStorage.setItem(LS_USER, JSON.stringify(u));
-    setMsg('Signed in as ' + u.email);
-    setTab('account');
+    setProfile((p) => {
+      const next = { ...p, displayName: p.displayName || u.name };
+      localStorage.setItem(LS_PROFILE, JSON.stringify(next));
+      return next;
+    });
+    setMsg('');
+    setPhase('app');
+    setTab('updates');
   }, []);
 
   useEffect(() => {
-    if (!clientId || typeof window === 'undefined') return;
+    if (phase !== 'login' || !clientId || typeof window === 'undefined') return;
 
-    const boot = () => {
+    const mountBtn = () => {
       if (!window.google?.accounts?.id) return;
       window.google.accounts.id.initialize({
         client_id: clientId,
@@ -115,121 +135,194 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         cancel_on_tap_outside: true,
       });
       setGsiReady(true);
-      const el = document.getElementById('gsi-btn');
+      const el = document.getElementById('gsi-btn-watch');
       if (el) {
         el.innerHTML = '';
         window.google.accounts.id.renderButton(el, {
-          theme: 'filled_blue',
-          size: 'medium',
+          theme: 'outline',
+          size: 'large',
           text: 'signin_with',
           shape: 'pill',
-          width: 180,
+          width: 200,
+          logo_alignment: 'left',
         });
       }
     };
 
     if (window.google?.accounts?.id) {
-      boot();
+      mountBtn();
       return;
     }
-
-    const existing = document.querySelector('script[data-gsi]');
-    if (existing) {
-      existing.addEventListener('load', boot);
-      return;
+    let s = document.querySelector('script[data-gsi]') as HTMLScriptElement | null;
+    if (!s) {
+      s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      s.setAttribute('data-gsi', '1');
+      document.head.appendChild(s);
     }
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true;
-    s.defer = true;
-    s.setAttribute('data-gsi', '1');
-    s.onload = boot;
-    document.head.appendChild(s);
-  }, [clientId, onCredential, tab]);
+    s.addEventListener('load', mountBtn);
+    if (window.google?.accounts?.id) mountBtn();
+  }, [phase, clientId, onCredential]);
 
   const signOut = () => {
     setUser(null);
     localStorage.removeItem(LS_USER);
     window.google?.accounts?.id?.disableAutoSelect?.();
-    setMsg('Signed out');
+    setPhase('login');
+    setUpdateInfo(null);
   };
 
-  const saveKeys = () => {
-    localStorage.setItem(LS_KEYS, JSON.stringify(keys));
-    setMsg('API keys saved on this device');
+  const saveProfile = () => {
+    localStorage.setItem(LS_PROFILE, JSON.stringify(profile));
+    setMsg('Profile saved');
   };
 
-  const row = (label: string, value: string) => (
-    <div style={{ padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>{label}</div>
-      <div style={{ fontSize: 11, fontWeight: 600 }}>{value}</div>
-    </div>
-  );
+  const saveUpdateKey = () => {
+    localStorage.setItem(LS_UPDATE_KEY, updateKey.trim());
+    setMsg('Update API key saved');
+  };
 
-  const keyField = (label: string, field: keyof ApiKeys, hint: string, createUrl: string) => (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-        <span style={{ fontSize: 10, fontWeight: 600 }}>{label}</span>
-        <a
-          href={createUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ fontSize: 9, color: '#8ab4f8', textDecoration: 'none' }}
-        >
-          Create ↗
-        </a>
+  const checkUpdates = async () => {
+    if (!updateKey.trim()) {
+      setMsg('Add update API key first');
+      setTab('apikeys');
+      return;
+    }
+    setChecking(true);
+    setMsg('');
+    try {
+      const r = await fetch(
+        '/api/watch/updates?key=' +
+          encodeURIComponent(updateKey.trim()) +
+          '&current=' +
+          encodeURIComponent(version)
+      );
+      const data = await r.json();
+      if (!r.ok) {
+        setUpdateInfo({ available: false, error: data.error || 'Check failed' });
+        setMsg(data.error || 'Check failed');
+      } else {
+        setUpdateInfo({
+          available: !!data.available,
+          latest: data.latest,
+        });
+        setMsg(data.available ? 'Update available' : 'Watch is up to date');
+      }
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Network error');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const downloadUpdate = async () => {
+    if (!updateInfo?.available || !updateInfo.latest) return;
+    setDownloading(true);
+    setMsg('Downloading…');
+    // Simulate package install after login-gated download
+    await new Promise((r) => setTimeout(r, 1600));
+    const v = updateInfo.latest.version;
+    localStorage.setItem(LS_VERSION, v);
+    setVersion(v);
+    setUpdateInfo({ available: false, latest: updateInfo.latest });
+    setDownloading(false);
+    setMsg('Update ' + v + ' installed');
+  };
+
+  /* ——— LOGIN SCREEN (opens first) ——— */
+  if (phase === 'boot') {
+    return (
+      <div style={shell}>
+        <div style={{ margin: 'auto', fontSize: 11, opacity: 0.6 }}>Loading…</div>
       </div>
-      <input
-        value={keys[field]}
-        onChange={(e) => setKeys({ ...keys, [field]: e.target.value })}
-        placeholder={hint}
-        style={{
-          width: '100%',
-          boxSizing: 'border-box',
-          fontSize: 10,
-          padding: '6px 8px',
-          borderRadius: 8,
-          border: '1px solid rgba(255,255,255,0.15)',
-          background: 'rgba(255,255,255,0.06)',
-          color: '#fff',
-          outline: 'none',
-        }}
-      />
-    </div>
-  );
+    );
+  }
 
+  if (phase === 'login') {
+    return (
+      <div style={shell}>
+        <div style={{ padding: '16px 12px 8px', textAlign: 'center' }}>
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 12,
+              margin: '0 auto 10px',
+              background: '#fff',
+              color: '#4285f4',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 28,
+              fontWeight: 700,
+            }}
+          >
+            G
+          </div>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>Sign in</div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 4, lineHeight: 1.35 }}>
+            Use your Google Account for this watch
+          </div>
+        </div>
+
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 }}>
+          {!clientId ? (
+            <div style={{ fontSize: 9, lineHeight: 1.4, color: '#f28b82', textAlign: 'center', padding: 8 }}>
+              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env (OAuth Web client). Optional server: GOOGLE_CLIENT_SECRET.
+              Add your site URL under Authorized JavaScript origins.
+            </div>
+          ) : (
+            <>
+              <div id="gsi-btn-watch" style={{ minHeight: 44 }} />
+              {!gsiReady && <div style={{ fontSize: 9, opacity: 0.5 }}>Loading Google…</div>}
+            </>
+          )}
+          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', textAlign: 'center', maxWidth: 180 }}>
+            Secure Google Sign-In · password is never typed in this app
+          </div>
+        </div>
+
+        <button type="button" onClick={onBack} style={backBtn}>
+          ← Apps
+        </button>
+      </div>
+    );
+  }
+
+  /* ——— POST-LOGIN APP ——— */
   return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        background: '#0b0f19',
-        color: '#fff',
-        overflow: 'hidden',
-        fontFamily: 'system-ui,sans-serif',
-      }}
-    >
-      <div
-        style={{
-          padding: '10px 10px 6px',
-          background: 'linear-gradient(135deg,#1a73e8 0%,#174ea6 100%)',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ fontSize: 9, opacity: 0.85 }}>Google · Wear services</div>
-        <div style={{ fontSize: 13, fontWeight: 700 }}>Google</div>
-        <div style={{ fontSize: 8, opacity: 0.75, marginTop: 2 }}>Simulator companion · not Google LLC product</div>
+    <div style={shell}>
+      <div style={{ padding: '8px 10px', background: profile.theme || '#1a73e8', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {user?.picture ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.picture} alt="" width={28} height={28} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />
+          ) : (
+            <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+              {(profile.displayName || user?.name || 'U').slice(0, 1)}
+            </div>
+          )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {profile.displayName || user?.name}
+            </div>
+            <div style={{ fontSize: 8, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {user?.email}
+            </div>
+          </div>
+        </div>
+        <div style={{ fontSize: 8, marginTop: 4, opacity: 0.9 }}>OS {version} · {brand.name}</div>
       </div>
 
-      <div style={{ display: 'flex', gap: 4, padding: '6px 8px', flexShrink: 0, overflowX: 'auto' }}>
+      <div style={{ display: 'flex', gap: 3, padding: '6px 6px 4px', overflowX: 'auto', flexShrink: 0 }}>
         {(
           [
-            ['home', 'Home'],
+            ['updates', 'Updates'],
+            ['profile', 'Profile'],
             ['account', 'Account'],
-            ['apikeys', 'API keys'],
-            ['system', 'System'],
+            ['apikeys', 'API'],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button
@@ -242,8 +335,8 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               borderRadius: 999,
               border: 'none',
               cursor: 'pointer',
-              background: tab === id ? brand.color : 'rgba(255,255,255,0.1)',
-              color: tab === id ? '#000' : '#ddd',
+              background: tab === id ? '#fff' : 'rgba(255,255,255,0.1)',
+              color: tab === id ? '#111' : '#ddd',
               fontWeight: 600,
               whiteSpace: 'nowrap',
             }}
@@ -254,212 +347,195 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '4px 10px 8px', minHeight: 0 }}>
-        {msg && (
-          <div style={{ fontSize: 9, color: '#81c995', marginBottom: 6 }}>{msg}</div>
+        {msg && <div style={{ fontSize: 9, color: '#81c995', marginBottom: 6 }}>{msg}</div>}
+
+        {tab === 'updates' && (
+          <>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>System update</div>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>
+              Current version <b style={{ color: '#fff' }}>{version}</b>
+            </div>
+            <button type="button" onClick={checkUpdates} disabled={checking} style={primaryBtn(brand.color)}>
+              {checking ? 'Checking…' : 'Check for updates'}
+            </button>
+            {updateInfo?.error && (
+              <div style={{ fontSize: 9, color: '#f28b82', marginTop: 8 }}>{updateInfo.error}</div>
+            )}
+            {updateInfo?.available && updateInfo.latest && (
+              <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ fontSize: 11, fontWeight: 700 }}>
+                  {updateInfo.latest.version}{' '}
+                  <span style={{ fontSize: 8, fontWeight: 500, opacity: 0.7 }}>build {updateInfo.latest.build}</span>
+                </div>
+                <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 6 }}>{updateInfo.latest.sizeMb} MB</div>
+                <div style={{ fontSize: 9, fontWeight: 600, marginBottom: 4 }}>What's new</div>
+                <ul style={{ margin: 0, paddingLeft: 14, fontSize: 9, lineHeight: 1.4, color: 'rgba(255,255,255,0.75)' }}>
+                  {updateInfo.latest.changelog.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={downloadUpdate}
+                  disabled={downloading}
+                  style={{ ...primaryBtn('#34a853'), marginTop: 10 }}
+                >
+                  {downloading ? 'Installing…' : 'Download & install'}
+                </button>
+                <div style={{ fontSize: 8, opacity: 0.45, marginTop: 6 }}>
+                  Update applies only after download completes
+                </div>
+              </div>
+            )}
+            {updateInfo && !updateInfo.available && !updateInfo.error && (
+              <div style={{ fontSize: 10, marginTop: 10, color: '#81c995' }}>✓ No new update</div>
+            )}
+          </>
         )}
 
-        {tab === 'home' && (
+        {tab === 'profile' && (
           <>
-            <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 6 }}>Services</div>
-            {[
-              { t: 'Google Account', d: user ? user.email : 'Not signed in', go: 'account' as Tab },
-              { t: 'API keys', d: 'YouTube · Gemini · OAuth client', go: 'apikeys' as Tab },
-              { t: 'System', d: 'Wear OS style build info', go: 'system' as Tab },
-            ].map((x) => (
-              <button
-                key={x.t}
-                type="button"
-                onClick={() => setTab(x.go)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '8px 0',
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
-                  cursor: 'pointer',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 600 }}>{x.t}</div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>{x.d}</div>
-              </button>
-            ))}
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Customize profile</div>
+            <label style={labelStyle}>Display name</label>
+            <input
+              value={profile.displayName}
+              onChange={(e) => setProfile({ ...profile, displayName: e.target.value })}
+              style={inputStyle}
+            />
+            <label style={labelStyle}>Bio</label>
+            <textarea
+              value={profile.bio}
+              onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+              rows={3}
+              style={{ ...inputStyle, resize: 'none' }}
+              placeholder="About you"
+            />
+            <label style={labelStyle}>Theme color</label>
+            <input
+              type="color"
+              value={profile.theme}
+              onChange={(e) => setProfile({ ...profile, theme: e.target.value })}
+              style={{ width: '100%', height: 28, border: 'none', background: 'transparent' }}
+            />
+            <button type="button" onClick={saveProfile} style={{ ...primaryBtn(brand.color), marginTop: 8 }}>
+              Save profile
+            </button>
           </>
         )}
 
         {tab === 'account' && (
           <>
-            {user ? (
-              <div style={{ textAlign: 'center', paddingTop: 8 }}>
-                {user.picture && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={user.picture}
-                    alt=""
-                    width={40}
-                    height={40}
-                    style={{ borderRadius: '50%', marginBottom: 6 }}
-                    referrerPolicy="no-referrer"
-                  />
-                )}
-                <div style={{ fontSize: 12, fontWeight: 700 }}>{user.name}</div>
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 10 }}>
-                  {user.email}
-                </div>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  style={{
-                    fontSize: 10,
-                    padding: '6px 14px',
-                    borderRadius: 999,
-                    border: 'none',
-                    background: 'rgba(255,255,255,0.12)',
-                    color: '#fff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Sign out
-                </button>
-              </div>
-            ) : (
-              <div style={{ paddingTop: 6 }}>
-                <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', lineHeight: 1.4, margin: '0 0 8px' }}>
-                  Real Google Sign-In (OAuth). No password is typed here — Google's secure popup is used.
-                </p>
-                {!clientId ? (
-                  <div
-                    style={{
-                      fontSize: 9,
-                      background: 'rgba(234,67,53,0.15)',
-                      border: '1px solid rgba(234,67,53,0.4)',
-                      borderRadius: 8,
-                      padding: 8,
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    Set <strong>Google OAuth Client ID</strong> in API keys tab (or env{' '}
-                    <code style={{ fontSize: 8 }}>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code>), create it at{' '}
-                    <a
-                      href="https://console.cloud.google.com/apis/credentials"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: '#8ab4f8' }}
-                    >
-                      Google Cloud Console
-                    </a>
-                    . Add your Vercel domain to Authorized JavaScript origins.
-                  </div>
-                ) : (
-                  <>
-                    <div id="gsi-btn" style={{ display: 'flex', justifyContent: 'center', minHeight: 40 }} />
-                    {!gsiReady && (
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', textAlign: 'center' }}>
-                        Loading Google Sign-In…
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+            <div style={{ textAlign: 'center', paddingTop: 6 }}>
+              {user?.picture && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.picture} alt="" width={44} height={44} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />
+              )}
+              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6 }}>{profile.displayName || user?.name}</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>{user?.email}</div>
+              {profile.bio ? (
+                <div style={{ fontSize: 9, marginTop: 8, lineHeight: 1.35, color: 'rgba(255,255,255,0.7)' }}>{profile.bio}</div>
+              ) : null}
+            </div>
+            <div style={{ marginTop: 12, fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
+              <div>Account ID: {user?.sub?.slice(0, 12) || '—'}…</div>
+              <div>Watch OS: {version}</div>
+              <div>Brand: {brand.fullName}</div>
+            </div>
+            <button type="button" onClick={signOut} style={{ ...primaryBtn('rgba(255,255,255,0.12)'), marginTop: 12 }}>
+              Sign out
+            </button>
           </>
         )}
 
         {tab === 'apikeys' && (
           <>
-            <p style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', margin: '0 0 8px', lineHeight: 1.35 }}>
-              Create real keys in Google Cloud, then paste here. Keys stay in this browser (localStorage) unless you
-              also set Vercel env vars for server APIs.
+            <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>Update API key</div>
+            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', lineHeight: 1.35, margin: '0 0 8px' }}>
+              Same value as Vercel <b>WATCH_UPDATE_API_KEY</b>. Used to check if a new watch update is available.
             </p>
-            {keyField(
-              'OAuth 2.0 Client ID',
-              'googleClientId',
-              'xxx.apps.googleusercontent.com',
-              'https://console.cloud.google.com/apis/credentials'
-            )}
-            {keyField(
-              'YouTube Data API key',
-              'youtubeApiKey',
-              'AIza…',
-              'https://console.cloud.google.com/apis/library/youtube.googleapis.com'
-            )}
-            {keyField(
-              'Gemini API key',
-              'geminiApiKey',
-              'AIza…',
-              'https://aistudio.google.com/apikey'
-            )}
-            {keyField(
-              'Maps / Places API key',
-              'mapsApiKey',
-              'AIza…',
-              'https://console.cloud.google.com/apis/library/maps-backend.googleapis.com'
-            )}
-            <button
-              type="button"
-              onClick={saveKeys}
-              style={{
-                width: '100%',
-                padding: '8px',
-                borderRadius: 10,
-                border: 'none',
-                background: '#1a73e8',
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 11,
-                cursor: 'pointer',
-                marginBottom: 8,
-              }}
-            >
-              Save keys
+            <input
+              value={updateKey}
+              onChange={(e) => setUpdateKey(e.target.value)}
+              placeholder="Your update API key"
+              style={inputStyle}
+            />
+            <button type="button" onClick={saveUpdateKey} style={{ ...primaryBtn(brand.color), marginTop: 8 }}>
+              Save key
             </button>
-            <a
-              href="https://console.cloud.google.com/apis/dashboard"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ fontSize: 9, color: '#8ab4f8' }}
-            >
-              Open Google Cloud API Dashboard ↗
-            </a>
-          </>
-        )}
-
-        {tab === 'system' && (
-          <>
-            {row('Platform', 'Wear OS style (simulator)')}
-            {row('Watch build', brand.fullName)}
-            {row('Google Mobile Services', 'Play services profile (sim)')}
-            {row('System WebView', 'Device browser engine')}
-            {row('Account', user?.email || 'Guest')}
-            {row('OAuth client', clientId ? 'Configured' : 'Missing')}
-            {row('YouTube key', keys.youtubeApiKey ? 'Saved locally' : 'Not set')}
-            {row('Gemini key', keys.geminiApiKey ? 'Saved locally' : 'Not set')}
-            <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 10, lineHeight: 1.35 }}>
-              This screen mirrors Wear-style Google account + developer API setup for your launcher. It is not published
-              by Google and does not replace the official Wear OS / Galaxy Wearable apps.
-            </p>
+            <button type="button" onClick={checkUpdates} style={{ ...primaryBtn('#5f6368'), marginTop: 6 }}>
+              Verify key · check updates
+            </button>
+            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 12, lineHeight: 1.4 }}>
+              Vercel env (server):
+              <br />• NEXT_PUBLIC_GOOGLE_CLIENT_ID
+              <br />• GOOGLE_CLIENT_SECRET (server only, optional)
+              <br />• WATCH_UPDATE_API_KEY
+              <br />• WATCH_LATEST_VERSION (optional, default 2.4.0)
+            </div>
           </>
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onBack}
-        style={{
-          width: '100%',
-          padding: '8px',
-          background: 'transparent',
-          border: 'none',
-          borderTop: '1px solid rgba(255,255,255,0.08)',
-          color: 'rgba(255,255,255,0.5)',
-          fontSize: 10,
-          cursor: 'pointer',
-          flexShrink: 0,
-        }}
-      >
+      <button type="button" onClick={onBack} style={backBtn}>
         ← Apps
       </button>
     </div>
   );
+}
+
+const shell: React.CSSProperties = {
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  background: '#0f1115',
+  color: '#fff',
+  overflow: 'hidden',
+  fontFamily: 'system-ui,sans-serif',
+};
+
+const backBtn: React.CSSProperties = {
+  width: '100%',
+  padding: '8px',
+  background: 'transparent',
+  border: 'none',
+  borderTop: '1px solid rgba(255,255,255,0.08)',
+  color: 'rgba(255,255,255,0.45)',
+  fontSize: 10,
+  cursor: 'pointer',
+  flexShrink: 0,
+};
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  fontSize: 10,
+  padding: '7px 8px',
+  borderRadius: 8,
+  border: '1px solid rgba(255,255,255,0.15)',
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+  outline: 'none',
+  marginBottom: 6,
+};
+
+const labelStyle: React.CSSProperties = {
+  fontSize: 9,
+  color: 'rgba(255,255,255,0.5)',
+  display: 'block',
+  marginBottom: 3,
+};
+
+function primaryBtn(bg: string): React.CSSProperties {
+  return {
+    width: '100%',
+    padding: '8px',
+    borderRadius: 10,
+    border: 'none',
+    background: bg,
+    color: '#fff',
+    fontWeight: 700,
+    fontSize: 11,
+    cursor: 'pointer',
+  };
 }
