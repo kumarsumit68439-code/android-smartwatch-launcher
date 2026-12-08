@@ -29,7 +29,7 @@ function payload(clientVersion: string, mode: string) {
   };
 }
 
-/** GET: check updates — key required unless mode=playground */
+/** GET: check updates — works without env key; optional key when set */
 export async function GET(req: NextRequest) {
   const mode = (req.nextUrl.searchParams.get("mode") || "").toLowerCase();
   const clientVersion = req.nextUrl.searchParams.get("current") || "1.0.0";
@@ -38,10 +38,11 @@ export async function GET(req: NextRequest) {
     req.headers.get("x-watch-api-key") ||
     "";
 
+  // Explicit playground / demo — always open
   if (mode === "playground" || mode === "demo") {
     return NextResponse.json({
       ...payload(clientVersion, "playground"),
-      note: "Playground check — no API key required",
+      note: "Playground check",
     });
   }
 
@@ -51,25 +52,30 @@ export async function GET(req: NextRequest) {
     process.env.GOOGLE_API_KEY ||
     "";
 
+  // No server key configured → still allow check (open mode)
   if (!expected) {
-    return NextResponse.json(
-      {
-        error: "Server missing WATCH_UPDATE_API_KEY in Vercel env",
-        tip: "Create a key in the watch app, then paste the same value into Vercel WATCH_UPDATE_API_KEY",
-        playground: "Use mode=playground to test without a key",
-      },
-      { status: 503 }
-    );
+    return NextResponse.json({
+      ...payload(clientVersion, "open"),
+      note: "Open update check (WATCH_UPDATE_API_KEY not set)",
+    });
   }
 
-  if (!key || key !== expected) {
-    return NextResponse.json(
-      { error: "Invalid or missing API key", available: false },
-      { status: 401 }
-    );
+  // Server key set → require matching key for secured mode
+  if (mode === "secured" || key) {
+    if (!key || key !== expected) {
+      return NextResponse.json(
+        { error: "Invalid or missing API key", available: false },
+        { status: 401 }
+      );
+    }
+    return NextResponse.json(payload(clientVersion, "secured"));
   }
 
-  return NextResponse.json(payload(clientVersion, "secured"));
+  // Default: open check even if env key exists (user did not send key)
+  return NextResponse.json({
+    ...payload(clientVersion, "open"),
+    note: "Open check — send key for secured mode",
+  });
 }
 
 /** POST: create a new watch update API key */
@@ -91,11 +97,5 @@ export async function POST(req: NextRequest) {
     ok: true,
     apiKey: key,
     createdAt: new Date().toISOString(),
-    instructions: [
-      "Key created in app",
-      "Copy this key into Vercel → Environment Variables → WATCH_UPDATE_API_KEY",
-      "Redeploy, then Verify key for secured checks",
-      "Playground tab works without any key",
-    ],
   });
 }
