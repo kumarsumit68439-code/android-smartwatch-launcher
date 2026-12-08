@@ -269,22 +269,20 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     }
   };
 
-  const checkUpdates = async (mode: 'secured' | 'playground' = 'secured') => {
-    if (mode === 'secured' && !updateKey.trim()) {
-      setMsg('Create API key first');
-      setTab('apikeys');
-      return;
-    }
+  const checkUpdates = async (mode: 'secured' | 'playground' | 'open' = 'open') => {
     setChecking(true);
     setMsg('');
     try {
-      const q =
-        mode === 'playground'
-          ? '/api/watch/updates?mode=playground&current=' + encodeURIComponent(version)
-          : '/api/watch/updates?key=' +
-            encodeURIComponent(updateKey.trim()) +
-            '&current=' +
-            encodeURIComponent(version);
+      let q = '/api/watch/updates?current=' + encodeURIComponent(version);
+      if (mode === 'playground') {
+        q += '&mode=playground';
+      } else if (mode === 'secured' && updateKey.trim()) {
+        q += '&mode=secured&key=' + encodeURIComponent(updateKey.trim());
+      } else if (updateKey.trim()) {
+        q += '&key=' + encodeURIComponent(updateKey.trim());
+      } else {
+        q += '&mode=open';
+      }
       const r = await fetch(q);
       const data = await r.json();
       if (!r.ok) {
@@ -333,14 +331,12 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     }
   };
 
-  /** Pure in-app install — no browser file download */
   const downloadUpdate = async () => {
     if (!updateInfo?.available || !updateInfo.latest || downloading) return;
     setDownloading(true);
     setProgress(0);
     setMsg('Downloading…');
 
-    // Simulated package stream inside the watch app only
     for (let p = 0; p <= 100; p += 10) {
       await new Promise((r) => setTimeout(r, 120));
       setProgress(p);
@@ -350,7 +346,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     await new Promise((r) => setTimeout(r, 500));
 
     const v = updateInfo.latest.version;
-    setInstalledVersion(v); // only now does the watch unlock new features
+    setInstalledVersion(v);
     applyVersion(v);
     setUpdateInfo({ available: false, latest: updateInfo.latest, mode: updateInfo.mode });
     setDownloading(false);
@@ -530,7 +526,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
             </div>
             <button
               type="button"
-              onClick={() => checkUpdates('secured')}
+              onClick={() => checkUpdates('open')}
               disabled={checking || downloading}
               style={primaryBtn(brand.color)}
             >
