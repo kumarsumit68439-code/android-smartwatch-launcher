@@ -1,7 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useMusicPlayer } from './MusicPlayerContext';
+
+const ctrlBtn: CSSProperties = {
+  width: 28,
+  height: 28,
+  borderRadius: '50%',
+  border: 'none',
+  background: 'rgba(255,255,255,0.12)',
+  color: '#fff',
+  fontSize: 11,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+};
 
 export default function MiniMusicControls() {
   const m = useMusicPlayer();
@@ -21,7 +36,6 @@ export default function MiniMusicControls() {
 
   return (
     <>
-      {/* 🎙️ FAB — always available unless user hid it; does not stop music */}
       {m.fabVisible && (
         <button
           type="button"
@@ -134,7 +148,6 @@ export default function MiniMusicControls() {
             </button>
           </div>
 
-          {/* Seekbar */}
           <input
             type="range"
             min={0}
@@ -157,12 +170,7 @@ export default function MiniMusicControls() {
             <button type="button" onClick={m.stop} style={ctrlBtn}>
               ■
             </button>
-            <button
-              type="button"
-              onClick={() => m.setSearchOpen(!m.searchOpen)}
-              style={ctrlBtn}
-              title="Search"
-            >
+            <button type="button" onClick={() => m.setSearchOpen(!m.searchOpen)} style={ctrlBtn} title="Search">
               🔍
             </button>
           </div>
@@ -233,7 +241,6 @@ export default function MiniMusicControls() {
         </div>
       )}
 
-      {/* Restore FAB when hidden but music active */}
       {!m.fabVisible && (
         <button
           type="button"
@@ -258,18 +265,3 @@ export default function MiniMusicControls() {
     </>
   );
 }
-
-const ctrlBtn: React.CSSProperties = {
-  width: 28,
-  height: 28,
-  borderRadius: '50%',
-  border: 'none',
-  background: 'rgba(255,255,255,0.12)',
-  color: '#fff',
-  fontSize: 11,
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: 0,
-};
