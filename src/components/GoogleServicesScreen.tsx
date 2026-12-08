@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { BrandConfig } from '@/lib/types';
 
 interface Props {
@@ -28,7 +28,6 @@ const LS_USER = 'watch.google.user';
 const LS_PROFILE = 'watch.google.profile';
 const LS_VERSION = 'watch.os.version';
 const LS_UPDATE_KEY = 'watch.update.apiKey';
-
 const DEFAULT_VERSION = '1.0.0';
 
 function loadJSON<T>(k: string, d: T): T {
@@ -63,6 +62,63 @@ declare global {
       };
     };
   }
+}
+
+const shell: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  background: '#0f1115',
+  color: '#fff',
+  overflow: 'hidden',
+  fontFamily: 'system-ui,sans-serif',
+};
+
+const backBtn: CSSProperties = {
+  width: '100%',
+  padding: '8px',
+  background: 'transparent',
+  border: 'none',
+  borderTop: '1px solid rgba(255,255,255,0.08)',
+  color: 'rgba(255,255,255,0.45)',
+  fontSize: 10,
+  cursor: 'pointer',
+  flexShrink: 0,
+};
+
+const inputStyle: CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  fontSize: 10,
+  padding: '7px 8px',
+  borderRadius: 8,
+  border: '1px solid rgba(255,255,255,0.15)',
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+  outline: 'none',
+  marginBottom: 6,
+};
+
+const labelStyle: CSSProperties = {
+  fontSize: 9,
+  color: 'rgba(255,255,255,0.5)',
+  display: 'block',
+  marginBottom: 3,
+};
+
+function primaryBtn(bg: string): CSSProperties {
+  return {
+    width: '100%',
+    padding: '8px',
+    borderRadius: 10,
+    border: 'none',
+    background: bg,
+    color: '#fff',
+    fontWeight: 700,
+    fontSize: 11,
+    cursor: 'pointer',
+  };
 }
 
 export default function GoogleServicesScreen({ brand, onBack }: Props) {
@@ -163,7 +219,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       document.head.appendChild(s);
     }
     s.addEventListener('load', mountBtn);
-    if (window.google?.accounts?.id) mountBtn();
   }, [phase, clientId, onCredential]);
 
   const signOut = () => {
@@ -204,10 +259,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
         setUpdateInfo({ available: false, error: data.error || 'Check failed' });
         setMsg(data.error || 'Check failed');
       } else {
-        setUpdateInfo({
-          available: !!data.available,
-          latest: data.latest,
-        });
+        setUpdateInfo({ available: !!data.available, latest: data.latest });
         setMsg(data.available ? 'Update available' : 'Watch is up to date');
       }
     } catch (e) {
@@ -221,7 +273,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     if (!updateInfo?.available || !updateInfo.latest) return;
     setDownloading(true);
     setMsg('Downloading…');
-    // Simulate package install after login-gated download
     await new Promise((r) => setTimeout(r, 1600));
     const v = updateInfo.latest.version;
     localStorage.setItem(LS_VERSION, v);
@@ -231,7 +282,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     setMsg('Update ' + v + ' installed');
   };
 
-  /* ——— LOGIN SCREEN (opens first) ——— */
   if (phase === 'boot') {
     return (
       <div style={shell}>
@@ -267,11 +317,21 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           </div>
         </div>
 
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 10 }}>
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 12,
+            gap: 10,
+          }}
+        >
           {!clientId ? (
             <div style={{ fontSize: 9, lineHeight: 1.4, color: '#f28b82', textAlign: 'center', padding: 8 }}>
-              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env (OAuth Web client). Optional server: GOOGLE_CLIENT_SECRET.
-              Add your site URL under Authorized JavaScript origins.
+              Set <b>NEXT_PUBLIC_GOOGLE_CLIENT_ID</b> in Vercel env. Optional: GOOGLE_CLIENT_SECRET (server only).
+              Authorized JavaScript origins me apna Vercel URL add karein.
             </div>
           ) : (
             <>
@@ -279,9 +339,6 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               {!gsiReady && <div style={{ fontSize: 9, opacity: 0.5 }}>Loading Google…</div>}
             </>
           )}
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', textAlign: 'center', maxWidth: 180 }}>
-            Secure Google Sign-In · password is never typed in this app
-          </div>
         </div>
 
         <button type="button" onClick={onBack} style={backBtn}>
@@ -291,29 +348,65 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
     );
   }
 
-  /* ——— POST-LOGIN APP ——— */
   return (
     <div style={shell}>
       <div style={{ padding: '8px 10px', background: profile.theme || '#1a73e8', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {user?.picture ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.picture} alt="" width={28} height={28} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />
+            <img
+              src={user.picture}
+              alt=""
+              width={28}
+              height={28}
+              style={{ borderRadius: '50%' }}
+              referrerPolicy="no-referrer"
+            />
           ) : (
-            <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+            <div
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                background: 'rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
               {(profile.displayName || user?.name || 'U').slice(0, 1)}
             </div>
           )}
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {profile.displayName || user?.name}
             </div>
-            <div style={{ fontSize: 8, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              style={{
+                fontSize: 8,
+                opacity: 0.85,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {user?.email}
             </div>
           </div>
         </div>
-        <div style={{ fontSize: 8, marginTop: 4, opacity: 0.9 }}>OS {version} · {brand.name}</div>
+        <div style={{ fontSize: 8, marginTop: 4, opacity: 0.9 }}>
+          OS {version} · {brand.name}
+        </div>
       </div>
 
       <div style={{ display: 'flex', gap: 3, padding: '6px 6px 4px', overflowX: 'auto', flexShrink: 0 }}>
@@ -362,14 +455,34 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               <div style={{ fontSize: 9, color: '#f28b82', marginTop: 8 }}>{updateInfo.error}</div>
             )}
             {updateInfo?.available && updateInfo.latest && (
-              <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: 8,
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
                 <div style={{ fontSize: 11, fontWeight: 700 }}>
                   {updateInfo.latest.version}{' '}
-                  <span style={{ fontSize: 8, fontWeight: 500, opacity: 0.7 }}>build {updateInfo.latest.build}</span>
+                  <span style={{ fontSize: 8, fontWeight: 500, opacity: 0.7 }}>
+                    build {updateInfo.latest.build}
+                  </span>
                 </div>
-                <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 6 }}>{updateInfo.latest.sizeMb} MB</div>
+                <div style={{ fontSize: 8, opacity: 0.6, marginBottom: 6 }}>
+                  {updateInfo.latest.sizeMb} MB
+                </div>
                 <div style={{ fontSize: 9, fontWeight: 600, marginBottom: 4 }}>What's new</div>
-                <ul style={{ margin: 0, paddingLeft: 14, fontSize: 9, lineHeight: 1.4, color: 'rgba(255,255,255,0.75)' }}>
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: 14,
+                    fontSize: 9,
+                    lineHeight: 1.4,
+                    color: 'rgba(255,255,255,0.75)',
+                  }}
+                >
                   {updateInfo.latest.changelog.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
@@ -428,12 +541,23 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
             <div style={{ textAlign: 'center', paddingTop: 6 }}>
               {user?.picture && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.picture} alt="" width={44} height={44} style={{ borderRadius: '50%' }} referrerPolicy="no-referrer" />
+                <img
+                  src={user.picture}
+                  alt=""
+                  width={44}
+                  height={44}
+                  style={{ borderRadius: '50%' }}
+                  referrerPolicy="no-referrer"
+                />
               )}
-              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6 }}>{profile.displayName || user?.name}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6 }}>
+                {profile.displayName || user?.name}
+              </div>
               <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>{user?.email}</div>
               {profile.bio ? (
-                <div style={{ fontSize: 9, marginTop: 8, lineHeight: 1.35, color: 'rgba(255,255,255,0.7)' }}>{profile.bio}</div>
+                <div style={{ fontSize: 9, marginTop: 8, lineHeight: 1.35, color: 'rgba(255,255,255,0.7)' }}>
+                  {profile.bio}
+                </div>
               ) : null}
             </div>
             <div style={{ marginTop: 12, fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
@@ -451,7 +575,7 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
           <>
             <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>Update API key</div>
             <p style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', lineHeight: 1.35, margin: '0 0 8px' }}>
-              Same value as Vercel <b>WATCH_UPDATE_API_KEY</b>. Used to check if a new watch update is available.
+              Same value as Vercel <b>WATCH_UPDATE_API_KEY</b>. Checks if a new update is available.
             </p>
             <input
               value={updateKey}
@@ -466,11 +590,11 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
               Verify key · check updates
             </button>
             <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 12, lineHeight: 1.4 }}>
-              Vercel env (server):
+              Vercel env:
               <br />• NEXT_PUBLIC_GOOGLE_CLIENT_ID
-              <br />• GOOGLE_CLIENT_SECRET (server only, optional)
+              <br />• GOOGLE_CLIENT_SECRET (server only)
               <br />• WATCH_UPDATE_API_KEY
-              <br />• WATCH_LATEST_VERSION (optional, default 2.4.0)
+              <br />• WATCH_LATEST_VERSION (optional)
             </div>
           </>
         )}
@@ -481,61 +605,4 @@ export default function GoogleServicesScreen({ brand, onBack }: Props) {
       </button>
     </div>
   );
-}
-
-const shell: React.CSSProperties = {
-  width: '100%',
-  height: '100%',
-  display: 'flex',
-  flexDirection: 'column',
-  background: '#0f1115',
-  color: '#fff',
-  overflow: 'hidden',
-  fontFamily: 'system-ui,sans-serif',
-};
-
-const backBtn: React.CSSProperties = {
-  width: '100%',
-  padding: '8px',
-  background: 'transparent',
-  border: 'none',
-  borderTop: '1px solid rgba(255,255,255,0.08)',
-  color: 'rgba(255,255,255,0.45)',
-  fontSize: 10,
-  cursor: 'pointer',
-  flexShrink: 0,
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  fontSize: 10,
-  padding: '7px 8px',
-  borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.15)',
-  background: 'rgba(255,255,255,0.06)',
-  color: '#fff',
-  outline: 'none',
-  marginBottom: 6,
-};
-
-const labelStyle: React.CSSProperties = {
-  fontSize: 9,
-  color: 'rgba(255,255,255,0.5)',
-  display: 'block',
-  marginBottom: 3,
-};
-
-function primaryBtn(bg: string): React.CSSProperties {
-  return {
-    width: '100%',
-    padding: '8px',
-    borderRadius: 10,
-    border: 'none',
-    background: bg,
-    color: '#fff',
-    fontWeight: 700,
-    fontSize: 11,
-    cursor: 'pointer',
-  };
 }
