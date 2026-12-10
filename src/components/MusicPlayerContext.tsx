@@ -23,7 +23,7 @@ type MusicCtx = {
   index: number;
   current: YtTrack | null;
   playing: boolean;
-  progress: number; // 0-100 estimated
+  progress: number;
   panelOpen: boolean;
   fabVisible: boolean;
   searchOpen: boolean;
@@ -65,88 +65,140 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const containerId = useRef('yt-watch-player-' + Math.random().toString(36).slice(2));
   const readyRef = useRef(false);
   const pendingId = useRef<string | null>(null);
+  const mountedRef = useRef(true);
 
   const current = queue[index] || null;
 
-  // Load YouTube IFrame API once
   useEffect(() => {
+    mountedRef.current = true;
     if (typeof window === 'undefined') return;
     const w = window as any;
+
+    const safeSetPlaying = (v: boolean) => {
+      if (mountedRef.current) setPlaying(v);
+    };
+    const safeSetIndex = (fn: (i: number) => number) => {
+      if (mountedRef.current) setIndex(fn);
+    };
+
     const boot = () => {
+      if (!mountedRef.current) return;
       if (!document.getElementById(containerId.current)) return;
       if (playerRef.current) return;
-      playerRef.current = new w.YT.Player(containerId.current, {
-        height: '1',
-        width: '1',
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          modestbranding: 1,
-          rel: 0,
-          playsinline: 1,
-        },
-        events: {
-          onReady: () => {
-            readyRef.current = true;
-            if (pendingId.current) {
-              playerRef.current.loadVideoById(pendingId.current);
-              playerRef.current.playVideo();
-              pendingId.current = null;
-              setPlaying(true);
-            }
+      if (!w.YT?.Player) return;
+      try {
+        playerRef.current = new w.YT.Player(containerId.current, {
+          height: '1',
+          width: '1',
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            modestbranding: 1,
+            rel: 0,
+            playsinline: 1,
           },
-          onStateChange: (e: any) => {
-            // 1 playing, 2 paused, 0 ended
-            if (e.data === 1) setPlaying(true);
-            if (e.data === 2) setPlaying(false);
-            if (e.data === 0) {
-              // auto next
-              setIndex((i) => {
-                const n = i + 1;
-                return n;
-              });
-            }
+          events: {
+            onReady: () => {
+              if (!mountedRef.current) return;
+              readyRef.current = true;
+              if (pendingId.current && playerRef.current) {
+                try {
+                  playerRef.current.loadVideoById(pendingId.current);
+                  playerRef.current.playVideo();
+                  pendingId.current = null;
+                  safeSetPlaying(true);
+                } catch {
+                  /* ignore */
+                }
+              }
+            },
+            onStateChange: (e: any) => {
+              if (!mountedRef.current) return;
+              if (e.data === 1) safeSetPlaying(true);
+              if (e.data === 2) safeSetPlaying(false);
+              if (e.data === 0) safeSetIndex((i) => i + 1);
+            },
+            onError: () => {
+              if (mountedRef.current) safeSetPlaying(false);
+            },
           },
-        },
-      });
+        });
+      } catch {
+        /* YT API not ready */
+      }
     };
 
     if (w.YT?.Player) {
-      boot();
-    } else {
-      const prev = w.onYouTubeIframeAPIReady;
-      w.onYouTubeIframeAPIReady = () => {
-        if (typeof prev === 'function') prev();
-        boot();
+      // defer so container is in DOM
+      const t = window.setTimeout(boot, 50);
+      return () => {
+        mountedRef.current = false;
+        window.clearTimeout(t);
+        try {
+          playerRef.current?.stopVideo?.();
+          playerRef.current?.destroy?.();
+        } catch {
+          /* */
+        }
+        playerRef.current = null;
+        readyRef.current = false;
       };
-      if (!document.querySelector('script[data-ytapi]')) {
-        const s = document.createElement('script');
-        s.src = 'https://www.youtube.com/iframe_api';
-        s.setAttribute('data-ytapi', '1');
-        document.head.appendChild(s);
-      }
     }
+
+    const prev = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => {
+      try {
+        if (typeof prev === 'function') prev();
+      } catch {
+        /* */
+      }
+      if (mountedRef.current) boot();
+    };
+    if (!document.querySelector('script[data-ytapi]')) {
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.setAttribute('data-ytapi', '1');
+      document.head.appendChild(s);
+    }
+
+    return () => {
+      mountedRef.current = false;
+      try {
+        playerRef.current?.stopVideo?.();
+        playerRef.current?.destroy?.();
+      } catch {
+        /* */
+      }
+      playerRef.current = null;
+      readyRef.current = false;
+      // don't remove global callback if other instances — just no-op our boot
+    };
   }, []);
 
-  // When index changes while queue has items, load that video
   useEffect(() => {
     const t = queue[index];
     if (!t) return;
+    if (!mountedRef.current) return;
     setProgress(0);
     const p = playerRef.current;
     if (readyRef.current && p?.loadVideoById) {
-      p.loadVideoById(t.id);
-      p.playVideo();
-      setPlaying(true);
+      try {
+        p.loadVideoById(t.id);
+        p.playVideo();
+        setPlaying(true);
+      } catch {
+        pendingId.current = t.id;
+      }
     } else {
       pendingId.current = t.id;
     }
   }, [index, queue]);
 
-  // Progress ticker
   useEffect(() => {
     if (!playing) return;
-    const id = setInterval(() => {
+    const id = window.setInterval(() => {
+      if (!mountedRef.current) return;
       try {
         const p = playerRef.current;
         if (!p?.getCurrentTime || !p?.getDuration) return;
@@ -157,10 +209,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         /* ignore */
       }
     }, 500);
-    return () => clearInterval(id);
+    return () => window.clearInterval(id);
   }, [playing]);
 
-  // Auto-next when index goes past end handled in onStateChange via setIndex — fix end of queue
   useEffect(() => {
     if (queue.length && index >= queue.length) {
       setPlaying(false);
@@ -180,27 +231,30 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setPanelOpen(true);
   }, []);
 
-  const playQuery = useCallback(async (q: string) => {
-    const query = q.trim();
-    if (!query) return { ok: false, message: 'No song name' };
-    try {
-      const r = await fetch('/api/youtube?q=' + encodeURIComponent(query + ' official audio'));
-      const data = await r.json();
-      if (!r.ok || !data.videos?.length) {
-        return { ok: false, message: data.error || 'No results on YouTube' };
+  const playQuery = useCallback(
+    async (q: string) => {
+      const query = q.trim();
+      if (!query) return { ok: false, message: 'No song name' };
+      try {
+        const r = await fetch('/api/youtube?q=' + encodeURIComponent(query + ' official audio'));
+        const data = await r.json();
+        if (!r.ok || !data.videos?.length) {
+          return { ok: false, message: data.error || 'No results on YouTube' };
+        }
+        const list: YtTrack[] = data.videos.map((v: any) => ({
+          id: v.id,
+          title: v.title,
+          channel: v.channel,
+          thumb: v.thumb,
+        }));
+        playTrack(list[0], list);
+        return { ok: true, message: 'Playing ' + list[0].title };
+      } catch {
+        return { ok: false, message: 'Music search failed' };
       }
-      const list: YtTrack[] = data.videos.map((v: any) => ({
-        id: v.id,
-        title: v.title,
-        channel: v.channel,
-        thumb: v.thumb,
-      }));
-      playTrack(list[0], list);
-      return { ok: true, message: 'Playing ' + list[0].title };
-    } catch {
-      return { ok: false, message: 'Music search failed' };
-    }
-  }, [playTrack]);
+    },
+    [playTrack]
+  );
 
   const pause = useCallback(() => {
     try {
@@ -208,7 +262,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     } catch {
       /* */
     }
-    setPlaying(false);
+    if (mountedRef.current) setPlaying(false);
   }, []);
 
   const resume = useCallback(() => {
@@ -217,7 +271,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     } catch {
       /* */
     }
-    setPlaying(true);
+    if (mountedRef.current) setPlaying(true);
   }, []);
 
   const toggle = useCallback(() => {
@@ -231,15 +285,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     } catch {
       /* */
     }
-    setPlaying(false);
-    setProgress(0);
+    if (mountedRef.current) {
+      setPlaying(false);
+      setProgress(0);
+    }
   }, []);
 
   const next = useCallback(() => {
-    setIndex((i) => {
-      if (i + 1 < queue.length) return i + 1;
-      return i;
-    });
+    setIndex((i) => (i + 1 < queue.length ? i + 1 : i));
   }, [queue.length]);
 
   const prev = useCallback(() => {
@@ -252,7 +305,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (!p?.getDuration) return;
       const dur = p.getDuration();
       p.seekTo((pct / 100) * dur, true);
-      setProgress(pct);
+      if (mountedRef.current) setProgress(pct);
     } catch {
       /* */
     }
@@ -304,7 +357,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
-      {/* Hidden YT player host — keeps audio while navigating apps */}
       <div
         id={containerId.current}
         style={{
@@ -323,14 +375,17 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Parse Siri/Gemini text into music actions */
 export async function handleMusicIntent(
   text: string,
   music: MusicCtx
 ): Promise<string | null> {
   const t = text.trim().toLowerCase();
 
-  if (/\b(stop|band karo|band kar)\b.*\b(music|song|gaana|youtube)\b|\b(music|song|gaana)\b.*\b(stop|band)\b|\bstop music\b|\bstop playing\b/.test(t)) {
+  if (
+    /\b(stop|band karo|band kar)\b.*\b(music|song|gaana|youtube)\b|\b(music|song|gaana)\b.*\b(stop|band)\b|\bstop music\b|\bstop playing\b/.test(
+      t
+    )
+  ) {
     music.stop();
     return 'Music stopped.';
   }
@@ -351,7 +406,6 @@ export async function handleMusicIntent(
     return 'Previous track.';
   }
 
-  // play X from youtube / youtube se X play / play song X
   const patterns = [
     /(?:youtube\s*(?:se|par|pe|from|on)?\s*)?(?:play|baja[o]?|chal[ao]?)\s+(.+?)(?:\s+from\s+youtube|\s+on\s+youtube|\s+youtube)?$/i,
     /(?:play|baja[o]?)\s+(?:music|song|gaana)?\s*(.+)/i,
@@ -360,7 +414,11 @@ export async function handleMusicIntent(
   for (const re of patterns) {
     const m = text.trim().match(re);
     if (m?.[1]) {
-      let q = m[1].replace(/\bfrom youtube\b/gi, '').replace(/\bon youtube\b/gi, '').replace(/\byoutube\b/gi, '').trim();
+      let q = m[1]
+        .replace(/\bfrom youtube\b/gi, '')
+        .replace(/\bon youtube\b/gi, '')
+        .replace(/\byoutube\b/gi, '')
+        .trim();
       q = q.replace(/^(the\s+)?(song|music|gaana)\s+/i, '').trim();
       if (q.length < 2) continue;
       const res = await music.playQuery(q);
